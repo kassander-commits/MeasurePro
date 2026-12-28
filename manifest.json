@@ -1,0 +1,19 @@
+{
+  "name": "MeasurePro",
+  "short_name": "MeasurePro",
+  "description": "Offline-ready 2D DWG/DXF measurement app with Layers, Chain Ruler, Pin to Layer, Angle/Slope, Deduct & Concrete Volume.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

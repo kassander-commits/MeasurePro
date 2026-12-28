@@ -1,0 +1,4180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MeasurePro — Offline DWG/DXF Layers &amp; Chain Ruler</title>
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #172133;
+      --panel-2: #0a101d;
+      --border: #2a3a52;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.18);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #0d1526;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    button.primary {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: rgba(56, 189, 248, 0.28);
+    }
+
+    button:hover:not(:disabled) {
+      background: #23324a;
+      border-color: #465d7e;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.area-active {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    button.pan-active {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    button.danger:hover:not(:disabled) {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* Main Canvas */
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    canvas.pan-cursor {
+      cursor: grab;
+    }
+
+    canvas.pan-cursor:active {
+      cursor: grabbing;
+    }
+
+    .hint-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 17, 32, 0.9);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: calc(100% - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      backdrop-filter: blur(4px);
+      z-index: 4;
+    }
+
+    .toast {
+      position: absolute;
+      top: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(23, 33, 51, 0.97);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      max-width: calc(100% - 24px);
+      text-align: center;
+      display: none;
+      z-index: 10;
+    }
+
+    .toast.visible { display: block; }
+    .toast.error { border-color: var(--danger); color: #fecaca; }
+    .toast.ok { border-color: var(--green); color: #d1fae5; }
+    .toast.info { border-color: var(--accent); color: #e0f2fe; }
+
+    /* Floating Close Shape Button */
+    .close-shape-btn {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: #052e16;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 6;
+    }
+
+    .close-shape-btn.visible { display: inline-flex; }
+    .close-shape-btn:hover { background: #10b981; color: #052e16; }
+
+    /* Zoom Controls */
+    .zoom-controls {
+      position: absolute;
+      right: 10px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    .zoom-controls button {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 10px;
+      background: rgba(23, 33, 51, 0.92);
+    }
+
+    /* Toggle Text/Labels Pill */
+    .labels-toggle {
+      position: absolute;
+      left: 10px;
+      bottom: 14px;
+      padding: 6px 10px;
+      font-size: 11px;
+      border-radius: 10px;
+      background: rgba(23, 33, 51, 0.92);
+      z-index: 5;
+    }
+    .curve-toggle {
+      bottom: 50px;
+    }
+    .curve-toggle.active {
+      background: rgba(34, 211, 238, 0.22);
+      border-color: #22d3ee;
+      color: #cffafe;
+    }
+    button.scale-calibrated {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    /* Measured Areas Strip */
+    .areas-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--panel-2);
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      min-height: 34px;
+    }
+
+    .areas-empty {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .area-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .area-chip.selected {
+      border-color: var(--green);
+      background: var(--green-soft);
+      color: #d1fae5;
+    }
+
+    .area-chip-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .area-chip.locked { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.08); }
+    .area-chip-lock {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 12px;
+      padding: 0 3px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .area-chip-lock.is-locked { color: #fbbf24; }
+    .area-chip.deduct { border-color: rgba(248, 113, 113, 0.7); background: rgba(239, 68, 68, 0.14); }
+    .area-chip.deduct.selected { border-color: #f87171; background: rgba(239, 68, 68, 0.24); }
+    .area-chip-sign {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #34d399;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .ruler-action-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(11, 17, 32, 0.94);
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      z-index: 16;
+      white-space: nowrap;
+    }
+    .ruler-action-bar.visible { display: flex; }
+    .ruler-action-bar button {
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    #pinRulerBtn {
+      background: #fbbf24;
+      color: #0b1120;
+    }
+    #clearRulerBtn {
+      background: rgba(30, 41, 59, 0.95);
+      color: #e2e8f0;
+      border-color: #475569;
+    }
+    .layer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      cursor: pointer;
+    }
+    .layer-row.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .layer-row.hidden-layer {
+      opacity: 0.58;
+    }
+    .layer-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .layer-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .layer-active-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .layer-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .layer-eye-btn, .layer-del-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .layer-eye-btn.is-off {
+      color: #94a3b8;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    .layer-del-btn:hover { color: var(--danger); border-color: rgba(248,113,113,0.5); }
+    .layer-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 6px 0 10px;
+    }
+    .layer-preset-chip {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .layer-add-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .layer-add-row input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 13px;
+    }
+    .layer-quick-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .layer-quick-bar button {
+      flex: 1;
+      font-size: 11.5px;
+      padding: 5px 8px;
+    }
+    .area-chip-sign.is-deduct {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.65);
+      color: #fca5a5;
+    }
+    .area-chip-del:hover {
+      background: transparent;
+      color: var(--danger);
+    }
+
+    /* Status Bar */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 10px;
+      background: #121b2c;
+      border-top: 1px solid rgba(42, 58, 82, 0.75);
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-val {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Bottom Dock */
+    .dock {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(38px, 1fr));
+      overflow-x: auto;
+      gap: 5px;
+      padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .dock button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 46px;
+      padding: 5px 2px;
+      font-size: 10px;
+      border-radius: 10px;
+    }
+
+    .dock .icon {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    /* In-page Clear / Start Over sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      backdrop-filter: blur(3px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 320px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .modal-card h2 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .modal-card p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .modal-card button {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 10px 12px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    .modal-card button.modal-danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      background: rgba(248, 113, 113, 0.1);
+    }
+    .modal-card button.modal-cancel {
+      justify-content: center;
+      margin-top: 4px;
+      color: var(--muted);
+    }
+
+    .export-card {
+      max-width: 420px;
+      max-height: 82dvh;
+      overflow-y: auto;
+    }
+    .export-meta {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+    .export-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 4px 0;
+    }
+    .export-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 8px;
+      align-items: center;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .export-row input {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 7px;
+    }
+    .export-row input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .export-row-sub {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .export-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--green-soft);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      color: #d1fae5;
+      font-variant-numeric: tabular-nums;
+    }
+    .export-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .export-actions button {
+      justify-content: center;
+      padding: 9px 6px;
+      font-size: 12px;
+    }
+    .export-actions button.primary {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    @media (max-width: 560px) {
+      .badge { display: none; }
+    }
+
+    @media (min-width: 720px) {
+      .dock {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      .dock button {
+        flex-direction: row;
+        min-height: 38px;
+        padding: 6px 14px;
+        font-size: 13px;
+        gap: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 1. Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>MeasurePro</h1>
+      <span class="badge">HD CAD</span>
+    </div>
+    <div class="top-actions">
+      <button id="openFileBtn" class="primary" type="button" title="Open a .dwg or .dxf file">Open DWG/DXF</button>
+      <input id="cadFileInput" type="file" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;" tabindex="-1" aria-hidden="true" />
+      <button id="scaleBtn" type="button" title="Calibrate scale using two points of a known length">Scale</button>
+      <button id="layersBtn" type="button" title="Create, switch, and show/hide measurement layers">Layers</button>
+      <button id="exportBtn" type="button" title="Export area summary (CSV / Copy / Share)" disabled>Export</button>
+      <button id="sampleBtn" type="button" title="Load a sample irregular floor plan">Sample Plan</button>
+      <button id="offlineCacheBtn" type="button" title="Download &amp; save the DWG reader for offline use">Cache DWG</button>
+      <select id="unitSelect" aria-label="CAD drawing units">
+        <option value="mm" selected>Units: mm</option>
+        <option value="mm_m2">Units: mm → m²</option>
+        <option value="m">Units: m</option>
+        <option value="ft">Units: ft</option>
+        <option value="cm">Units: cm → m²</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- 2. Main Touch Canvas -->
+  <main class="canvas-wrap" id="canvasWrap">
+    <canvas id="cadCanvas"></canvas>
+    <div class="hint-pill" id="hintPill">
+      Drag to pan · Pinch to zoom · Tap corners to measure
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <button id="curveBtn" class="labels-toggle curve-toggle" type="button" title="When ON, tapping the end of a curved wall auto-traces the curve">
+      Curve: Off
+    </button>
+    <button id="labelsBtn" class="labels-toggle active" type="button" title="Show/hide CAD text labels">
+      Text: On
+    </button>
+
+    <button id="closeShapeBtn" class="close-shape-btn" type="button">
+      ✓ Close &amp; Calculate
+    </button>
+
+    <div id="rulerActionBar" class="ruler-action-bar" role="toolbar" aria-label="Ruler actions">
+      <button id="pinRulerBtn" type="button" title="Save this measurement onto the active layer">📌 Pin to Layer</button>
+      <button id="clearRulerBtn" type="button" title="Clear temporary ruler chain">✕ Clear</button>
+    </div>
+
+    <div class="zoom-controls" aria-label="Zoom controls">
+      <button id="zoomInBtn" type="button" title="Zoom in">+</button>
+      <button id="zoomOutBtn" type="button" title="Zoom out">−</button>
+      <button id="fitBtn" type="button" title="Fit drawing to screen">⊞</button>
+    </div>
+  </main>
+
+  <!-- 3. Measured Areas Strip -->
+  <section class="areas-strip" id="areasStrip" aria-label="Measured areas">
+    <span class="areas-empty">No areas measured yet · Open a .dwg/.dxf file or tap "Sample Plan"</span>
+  </section>
+
+  <!-- 4. Status Bar -->
+  <footer class="statusbar">
+    <div class="status-group">
+      <span>X: <span class="status-val" id="coordX">0</span></span>
+      <span>Y: <span class="status-val" id="coordY">0</span></span>
+      <span>Live: <span class="status-val" id="segLength">—</span></span>
+      <span>Snap: <span class="status-val" id="snapModeLabel">Grid</span></span>
+    </div>
+    <div class="status-group">
+      <span>Total: <span class="status-val" id="totalArea">0 mm²</span></span>
+      <span>Segs: <span class="status-val" id="lineCount">0</span></span>
+      <span id="fileNameLabel"></span>
+    </div>
+  </footer>
+
+  <!-- 5. Bottom Thumb Dock -->
+  <nav class="dock" aria-label="CAD tools">
+    <button id="areaToolBtn" class="area-active" type="button" title="Tap corners to measure area (drag to pan)">
+      <span class="icon">⬠</span>
+      <span>Area</span>
+    </button>
+    <button id="rectToolBtn" type="button" title="Tap 2 opposite corners for an instant rectangle">
+      <span class="icon">▭</span>
+      <span>Rect</span>
+    </button>
+    <button id="rulerToolBtn" type="button" title="Quick 2-tap tape measure (leaves no permanent lines)">
+      <span class="icon">📏</span>
+      <span>Ruler</span>
+    </button>
+    <button id="lineToolBtn" type="button" title="Tap points to draw line (drag to pan)">
+      <span class="icon">／</span>
+      <span>Line</span>
+    </button>
+    <button id="panToolBtn" type="button" title="Pan-only navigation mode">
+      <span class="icon">✋</span>
+      <span>Pan</span>
+    </button>
+    <button id="snapBtn" class="active" type="button" title="Toggle corner & grid snap (G)">
+      <span class="icon">◎</span>
+      <span>Snap</span>
+    </button>
+    <button id="undoBtn" type="button" disabled title="Undo last action (Ctrl+Z)">
+      <span class="icon">↶</span>
+      <span>Undo</span>
+    </button>
+    <button id="redoBtn" type="button" disabled title="Redo undone action (Ctrl+Y)">
+      <span class="icon">↷</span>
+      <span>Redo</span>
+    </button>
+    <button id="clearBtn" class="danger" type="button" disabled title="Clear canvas">
+      <span class="icon">✕</span>
+      <span>Clear</span>
+    </button>
+  </nav>
+
+  <!-- In-page Clear / Start Over Menu -->
+  <div id="clearModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clearModalTitle">
+    <div class="modal-card">
+      <h2 id="clearModalTitle">Clear / Start Over</h2>
+      <p>Choose what to remove. You can still tap Undo afterward.</p>
+      <button id="clearUserLinesBtn" type="button">／ Remove drawn lines only (keep CAD)</button>
+      <button id="clearAreasBtn" type="button">⬠ Remove measured areas only (keep CAD)</button>
+      <button id="clearOverlayBtn" type="button">↺ Clear all lines &amp; areas (keep CAD)</button>
+      <button id="startOverBtn" class="modal-danger" type="button">✕ Start over (clear everything)</button>
+      <button id="cancelClearBtn" class="modal-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Measurement Layers Modal -->
+  <div id="layersModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="layersModalTitle">
+    <div class="modal-card export-card">
+      <h2 id="layersModalTitle">Measurement Layers</h2>
+      <div class="export-meta">Tap a layer to draw on it · Tap 👁 to show/hide it</div>
+      <div class="layer-add-row">
+        <input id="newLayerInput" type="text" placeholder="New layer (e.g. Slab, Columns)" maxlength="32" />
+        <button id="addLayerBtn" class="primary" type="button">+ Add</button>
+      </div>
+      <div class="layer-presets" id="layerPresets">
+        <button type="button" class="layer-preset-chip" data-layer-preset="Slab">+ Slab</button>
+        <button type="button" class="layer-preset-chip" data-layer-preset="Columns">+ Columns</button>
+        <button type="button" class="layer-preset-chip" data-layer-preset="Beams">+ Beams</button>
+        <button type="button" class="layer-preset-chip" data-layer-preset="Walls">+ Walls</button>
+        <button type="button" class="layer-preset-chip" data-layer-preset="Openings">+ Openings</button>
+        <button type="button" class="layer-preset-chip" data-layer-preset="Finishing">+ Finishing</button>
+      </div>
+      <div class="layer-quick-bar">
+        <button id="showAllLayersBtn" type="button">Show All</button>
+        <button id="isolateLayerBtn" type="button">Hide Others</button>
+      </div>
+      <div id="layersList" class="export-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <button id="closeLayersBtn" class="modal-cancel" type="button">Done</button>
+    </div>
+  </div>
+
+  <!-- In-page One-Tap Export Summary Modal -->
+  <div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card export-card">
+      <h2 id="exportModalTitle">Export Summary</h2>
+      <div id="exportMeta" class="export-meta"></div>
+      <div id="exportList" class="export-list"></div>
+      <div id="exportTotal" class="export-total"></div>
+      <div class="export-actions">
+        <button id="copyExportBtn" class="primary" type="button">Copy</button>
+        <button id="csvExportBtn" type="button">CSV</button>
+        <button id="shareExportBtn" type="button">Share</button>
+      </div>
+      <button id="closeExportBtn" class="modal-cancel" type="button">Close</button>
+    </div>
+  </div>
+
+  <!-- In-page Two-Point Scale Calibrator Modal -->
+  <div id="scaleModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scaleModalTitle">
+    <div class="modal-card">
+      <h2 id="scaleModalTitle">Calibrate Scale</h2>
+      <p id="scaleModalInfo">Enter the real-world length between your two tapped points.</p>
+      <input id="scaleInput" type="number" inputmode="decimal" step="any" min="0.0001" placeholder="e.g. 9900"
+        style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;padding:9px 10px;margin-bottom:4px;" />
+      <button id="applyScaleBtn" type="button" style="background:var(--green-soft);border-color:var(--green);color:#d1fae5;justify-content:center;font-weight:600;">Apply Scale</button>
+      <button id="resetScaleBtn" type="button" style="justify-content:center;">Reset Scale to 1:1</button>
+      <button id="cancelScaleBtn" class="modal-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    // --- DOM References ---
+    const canvasWrap = document.getElementById('canvasWrap');
+    const canvas = document.getElementById('cadCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const openFileBtn = document.getElementById('openFileBtn');
+    const cadFileInput = document.getElementById('cadFileInput');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportModal = document.getElementById('exportModal');
+    const layersBtn = document.getElementById('layersBtn');
+    const layersModal = document.getElementById('layersModal');
+    const layersList = document.getElementById('layersList');
+    const newLayerInput = document.getElementById('newLayerInput');
+    const addLayerBtn = document.getElementById('addLayerBtn');
+    const layerPresets = document.getElementById('layerPresets');
+    const showAllLayersBtn = document.getElementById('showAllLayersBtn');
+    const isolateLayerBtn = document.getElementById('isolateLayerBtn');
+    const closeLayersBtn = document.getElementById('closeLayersBtn');
+    const exportMeta = document.getElementById('exportMeta');
+    const exportList = document.getElementById('exportList');
+    const exportTotal = document.getElementById('exportTotal');
+    const copyExportBtn = document.getElementById('copyExportBtn');
+    const csvExportBtn = document.getElementById('csvExportBtn');
+    const shareExportBtn = document.getElementById('shareExportBtn');
+    const closeExportBtn = document.getElementById('closeExportBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const unitSelect = document.getElementById('unitSelect');
+    const scaleBtn = document.getElementById('scaleBtn');
+    const scaleModal = document.getElementById('scaleModal');
+    const scaleModalInfo = document.getElementById('scaleModalInfo');
+    const scaleInput = document.getElementById('scaleInput');
+    const applyScaleBtn = document.getElementById('applyScaleBtn');
+    const resetScaleBtn = document.getElementById('resetScaleBtn');
+    const cancelScaleBtn = document.getElementById('cancelScaleBtn');
+    const curveBtn = document.getElementById('curveBtn');
+    const labelsBtn = document.getElementById('labelsBtn');
+
+    const areaToolBtn = document.getElementById('areaToolBtn');
+    const lineToolBtn = document.getElementById('lineToolBtn');
+    const panToolBtn = document.getElementById('panToolBtn');
+    const snapBtn = document.getElementById('snapBtn');
+    const rectToolBtn = document.getElementById('rectToolBtn');
+    const rulerToolBtn = document.getElementById('rulerToolBtn');
+    const rulerActionBar = document.getElementById('rulerActionBar');
+    const pinRulerBtn = document.getElementById('pinRulerBtn');
+    const clearRulerBtn = document.getElementById('clearRulerBtn');
+    const undoBtn = document.getElementById('undoBtn');
+    const redoBtn = document.getElementById('redoBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const clearModal = document.getElementById('clearModal');
+    const clearUserLinesBtn = document.getElementById('clearUserLinesBtn');
+    const clearAreasBtn = document.getElementById('clearAreasBtn');
+    const clearOverlayBtn = document.getElementById('clearOverlayBtn');
+    const startOverBtn = document.getElementById('startOverBtn');
+    const cancelClearBtn = document.getElementById('cancelClearBtn');
+    const closeShapeBtn = document.getElementById('closeShapeBtn');
+
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const fitBtn = document.getElementById('fitBtn');
+
+    const hintPill = document.getElementById('hintPill');
+    const toastEl = document.getElementById('toast');
+    const areasStrip = document.getElementById('areasStrip');
+
+    const coordXEl = document.getElementById('coordX');
+    const coordYEl = document.getElementById('coordY');
+    const segLengthEl = document.getElementById('segLength');
+    const snapModeLabel = document.getElementById('snapModeLabel');
+    const totalAreaEl = document.getElementById('totalArea');
+    const lineCountEl = document.getElementById('lineCount');
+    const fileNameLabel = document.getElementById('fileNameLabel');
+
+    // --- Constants ---
+    const UNIT_CONFIG = {
+      mm:    { lenLabel: 'mm', areaLabel: 'mm²', lenScale: 1,    areaScale: 1 },
+      mm_m2: { lenLabel: 'mm', areaLabel: 'm²',  lenScale: 1,    areaScale: 1e-6 },
+      m:     { lenLabel: 'm',  areaLabel: 'm²',  lenScale: 1,    areaScale: 1 },
+      ft:    { lenLabel: 'ft', areaLabel: 'ft²', lenScale: 1,    areaScale: 1 },
+      cm:    { lenLabel: 'cm', areaLabel: 'm²',  lenScale: 1,    areaScale: 1e-4 },
+    };
+
+    const AREA_COLORS = [
+      { stroke: '#34d399', fill: 'rgba(52, 211, 153, 0.22)' },
+      { stroke: '#38bdf8', fill: 'rgba(56, 189, 248, 0.22)' },
+      { stroke: '#fbbf24', fill: 'rgba(251, 191, 36, 0.22)' },
+      { stroke: '#c084fc', fill: 'rgba(192, 132, 252, 0.22)' },
+      { stroke: '#fb7185', fill: 'rgba(251, 113, 133, 0.22)' },
+    ];
+
+    // Standard AutoCAD Color Index (ACI) adapted for crisp readability on dark background
+    const ACI_COLORS = {
+      1: '#ff6b6b', // Red
+      2: '#facc15', // Yellow
+      3: '#4ade80', // Green
+      4: '#22d3ee', // Cyan
+      5: '#60a5fa', // Blue
+      6: '#e879f9', // Magenta
+      7: '#e2e8f0', // White/default
+      8: '#94a3b8', // Gray
+      9: '#cbd5e1', // Light gray
+      30: '#fb923c', // Orange
+      40: '#fcd34d',
+      140: '#38bdf8',
+      150: '#818cf8',
+      250: '#64748b',
+      251: '#94a3b8',
+      252: '#cbd5e1',
+      253: '#e2e8f0',
+      254: '#f1f5f9',
+    };
+
+    function aciToHex(index) {
+      const n = Number(index);
+      if (!Number.isFinite(n) || n <= 0 || n === 256 || n === 257) return '#e2e8f0';
+      if (ACI_COLORS[n]) return ACI_COLORS[n];
+      if (n < 250) {
+        // Approximate hue smoothly across AutoCAD 10..249 palette
+        const hue = ((n - 10) / 240) * 360;
+        const light = n % 2 === 0 ? 68 : 56;
+        return `hsl(${Math.round(hue)}, 78%, ${light}%)`;
+      }
+      return '#e2e8f0';
+    }
+
+    // --- State ---
+    let tool = 'area';        // 'area' | 'line' | 'pan'
+    let snapEnabled = true;
+    let showLabels = true;
+    let curveTraceMode = false; // Auto-follows curved/connected CAD edges between two taps
+    let unitKey = 'mm';
+    let scaleFactor = 1;        // Multiplier applied to raw CAD lengths (area multiplies by scaleFactor^2)
+    let calPoints = [];         // Two points picked during 'calibrate' tool mode
+    let calRawDist = 0;         // Raw CAD distance between calPoints[0] and calPoints[1]
+    const STORAGE_KEY = 'measurepro_saved_v1';
+
+    // CAD Geometry in WORLD coords (Y-up)
+    let lines = [];           // [{ x1, y1, x2, y2, color }]
+    let cadTexts = [];        // [{ x, y, text, height, rotation, color }]
+    let polygons = [];        // [{ id, name, points: [{x,y}], colorIdx }]
+    let nextPolyId = 1;
+    let layers = [{ id: 1, name: 'General', visible: true }];
+    let nextLayerId = 2;
+    let activeLayerId = 1;
+
+    function getLayerById(id) {
+      return layers.find(l => l.id === id) || layers[0];
+    }
+
+    function isPolyVisible(poly) {
+      const lyr = getLayerById(poly.layerId);
+      return !lyr || lyr.visible !== false;
+    }
+
+    function ensureValidLayerState() {
+      if (!Array.isArray(layers) || layers.length === 0) {
+        layers = [{ id: 1, name: 'General', visible: true }];
+        nextLayerId = 2;
+        activeLayerId = 1;
+      }
+      if (!layers.some(l => l.id === activeLayerId)) {
+        activeLayerId = layers[0].id;
+      }
+      const maxId = layers.reduce((m, l) => Math.max(m, Number(l.id) || 0), 0);
+      if (nextLayerId <= maxId) nextLayerId = maxId + 1;
+      for (const p of polygons) {
+        if (!layers.some(l => l.id === p.layerId)) {
+          p.layerId = layers[0].id;
+        }
+      }
+    }
+    let selectedPolyId = null;
+    let loadedFileName = '';
+
+    // Color-grouped cache for super-fast mobile rendering
+    let colorBuckets = new Map();
+
+    let activePoints = [];
+    let startPoint = null;
+    let cursorWorld = null;
+    let snapType = 'grid';
+    let guidedLine = null;    // Highlighted straight CAD line we're currently sliding along
+    let orthoGuide = null;    // { x1, y1, x2, y2 } dashed 0°/90° alignment guide when active
+    let history = [];
+    let redoHistory = [];
+    let rectStart = null;
+    let rulerPoints = []; // multi-segment chain points for tape measure
+    let pinnedRulers = []; // saved ruler runs: { id, layerId, points }
+    let nextRulerId = 1;
+
+    function chainTotalLength(pts) {
+      let sum = 0;
+      for (let i = 1; i < pts.length; i++) sum += dist(pts[i - 1], pts[i]);
+      return sum;
+    }
+
+    function rulerAngleSlopeText(a, b) {
+      const dx = Math.abs(b.x - a.x);
+      const dy = Math.abs(b.y - a.y);
+      if (dx < 1e-6 && dy < 1e-6) return '0.0°';
+      const deg = Math.atan2(dy, dx) * (180 / Math.PI);
+      if (dx < 1e-6) return `${deg.toFixed(1)}° (Vert)`;
+      const slopePct = (dy / dx) * 100;
+      return `${deg.toFixed(1)}° (${slopePct.toFixed(1)}%)`;
+    }
+    let loupeState = null; // { sx, sy } while dragging/snapping a vertex
+    let inLoupe = false;
+
+    // Camera & dynamic zoom limits based on drawing size
+    let viewWidth = 0;
+    let viewHeight = 0;
+    let cam = { ox: 80, oy: 400, zoom: 20 };
+    let fitZoom = 20;
+    let rafPending = false;
+
+    // Touch / pointer gesture state
+    const activePointers = new Map();
+    let gesture = null;       // { startX, startY, startOx, startOy, moved, pointerId, button, time }
+    let dragVertex = null;    // { kind: 'active'|'poly', polyId, idx, pointerId, savedUndo }
+    let pinchStart = null;
+    let lastTap = { time: 0, x: 0, y: 0 };
+    let toastTimer = null;
+
+    // Lazy-loaded LibreDWG WASM instance
+    let libredwgInstance = null;
+    let libredwgModule = null;
+
+    // --- Utilities ---
+    function showToast(msg, kind = 'info', duration = 3500) {
+      toastEl.textContent = msg;
+      toastEl.className = 'toast visible ' + kind;
+      if (toastTimer) clearTimeout(toastTimer);
+      if (duration > 0) {
+        toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, duration);
+      }
+    }
+
+    let cadSaveTimer = null;
+    let isRestoringCad = false;
+    function scheduleSaveCad() {
+      if (isRestoringCad) return;
+      clearTimeout(cadSaveTimer);
+      cadSaveTimer = setTimeout(() => { saveCadToIDB(); }, 250);
+    }
+
+    function rebuildColorBuckets() {
+      colorBuckets = new Map();
+      for (const l of lines) {
+        const c = l.color || '#e2e8f0';
+        let arr = colorBuckets.get(c);
+        if (!arr) { arr = []; colorBuckets.set(c, arr); }
+        arr.push(l);
+      }
+      scheduleSaveCad();
+    }
+
+    function requestDraw() {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        draw();
+      });
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: cam.ox + wx * cam.zoom,
+        y: cam.oy - wy * cam.zoom,
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - cam.ox) / cam.zoom,
+        y: (cam.oy - sy) / cam.zoom,
+      };
+    }
+
+    function clampZoom(z) {
+      const minZ = Math.max(1e-7, fitZoom * 0.08);
+      const maxZ = Math.max(1e6, fitZoom * 400);
+      return Math.max(minZ, Math.min(maxZ, z));
+    }
+
+    function getGridStep() {
+      const targetPx = 44;
+      const rawStep = targetPx / Math.max(cam.zoom, 1e-9);
+      const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const norm = rawStep / pow;
+      if (norm < 1.5) return pow;
+      if (norm < 3.5) return 2 * pow;
+      if (norm < 7.5) return 5 * pow;
+      return 10 * pow;
+    }
+
+    function dist(a, b) {
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    }
+
+    // --- Smart CAD Guided Snap ---
+    // Priority: 1) CAD Corner/Endpoint  2) Straight CAD Line Guidance (releases smoothly on curves/irregular pulls)
+    //           3) Nearest Curve/Edge   4) 0°/90° Ortho Alignment to anchor  5) Adaptive Grid
+    function getSnappedWorld(sx, sy, anchor = null) {
+      const raw = screenToWorld(sx, sy);
+      guidedLine = null;
+      orthoGuide = null;
+
+      if (!snapEnabled) {
+        snapType = 'free';
+        return raw;
+      }
+
+      const cornerRadiusPx = 22;
+      let bestDistPx = cornerRadiusPx;
+      let bestPt = null;
+
+      const padW = cornerRadiusPx / Math.max(cam.zoom, 1e-9);
+      const minX = raw.x - padW, maxX = raw.x + padW;
+      const minY = raw.y - padW, maxY = raw.y + padW;
+
+      const checkPt = (wx, wy) => {
+        if (wx < minX || wx > maxX || wy < minY || wy > maxY) return;
+        const sp = worldToScreen(wx, wy);
+        const d = Math.hypot(sp.x - sx, sp.y - sy);
+        if (d < bestDistPx) {
+          bestDistPx = d;
+          bestPt = { x: wx, y: wy };
+        }
+      };
+
+      for (const l of lines) {
+        checkPt(l.x1, l.y1);
+        checkPt(l.x2, l.y2);
+      }
+      for (const p of polygons) {
+        for (const pt of p.points) checkPt(pt.x, pt.y);
+      }
+      if (activePoints.length > 0) {
+        checkPt(activePoints[0].x, activePoints[0].y);
+      }
+
+      if (bestPt) {
+        snapType = 'endpoint';
+        return bestPt;
+      }
+
+      // 1b. Exact mathematical line-line INTERSECTION snap (locks dead-center onto crossing column axes!)
+      const nearLines = [];
+      for (const l of lines) {
+        const lMinX = Math.min(l.x1, l.x2) - padW;
+        const lMaxX = Math.max(l.x1, l.x2) + padW;
+        const lMinY = Math.min(l.y1, l.y2) - padW;
+        const lMaxY = Math.max(l.y1, l.y2) + padW;
+        if (raw.x < lMinX || raw.x > lMaxX || raw.y < lMinY || raw.y > lMaxY) continue;
+        nearLines.push(l);
+        if (nearLines.length >= 24) break;
+      }
+      let bestIntDistPx = cornerRadiusPx;
+      let bestIntPt = null;
+      for (let i = 0; i < nearLines.length; i++) {
+        const a = nearLines[i];
+        const dax = a.x2 - a.x1, day = a.y2 - a.y1;
+        for (let j = i + 1; j < nearLines.length; j++) {
+          const b = nearLines[j];
+          const dbx = b.x2 - b.x1, dby = b.y2 - b.y1;
+          const denom = dax * dby - day * dbx;
+          if (Math.abs(denom) < 1e-9) continue; // parallel
+          const t = ((b.x1 - a.x1) * dby - (b.y1 - a.y1) * dbx) / denom;
+          const u = ((b.x1 - a.x1) * day - (b.y1 - a.y1) * dax) / denom;
+          if (t < -1e-4 || t > 1 + 1e-4 || u < -1e-4 || u > 1 + 1e-4) continue;
+          const ix = a.x1 + t * dax;
+          const iy = a.y1 + t * day;
+          const sp = worldToScreen(ix, iy);
+          const d = Math.hypot(sp.x - sx, sp.y - sy);
+          if (d < bestIntDistPx) {
+            bestIntDistPx = d;
+            bestIntPt = { x: ix, y: iy };
+          }
+        }
+      }
+      if (bestIntPt) {
+        snapType = 'intersection';
+        return bestIntPt;
+      }
+
+      // 2. Follow a straight CAD line tightly if cursor is near one (yields naturally when pulled away for curves!)
+      let bestEdgeDistPx = 18;
+      let bestEdgePt = null;
+      let bestEdgeLine = null;
+      let bestAnchorBonus = false;
+
+      for (const l of lines) {
+        const lMinX = Math.min(l.x1, l.x2) - padW;
+        const lMaxX = Math.max(l.x1, l.x2) + padW;
+        const lMinY = Math.min(l.y1, l.y2) - padW;
+        const lMaxY = Math.max(l.y1, l.y2) + padW;
+        if (raw.x < lMinX || raw.x > lMaxX || raw.y < lMinY || raw.y > lMaxY) continue;
+        const dx = l.x2 - l.x1;
+        const dy = l.y2 - l.y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 1e-12) continue;
+        let t = ((raw.x - l.x1) * dx + (raw.y - l.y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const px = l.x1 + t * dx;
+        const py = l.y1 + t * dy;
+        const sp = worldToScreen(px, py);
+        const d = Math.hypot(sp.x - sx, sp.y - sy);
+
+        // Give strong preference to a straight CAD line that starts/runs directly from the anchor point!
+        let touchesAnchor = false;
+        if (anchor) {
+          const lineLen = Math.sqrt(lenSq);
+          const cross = Math.abs((anchor.x - l.x1) * dy - (anchor.y - l.y1) * dx) / lineLen;
+          if (cross * cam.zoom < 4) touchesAnchor = true;
+        }
+        const effectiveD = touchesAnchor ? d * 0.55 : d;
+        if (d < 18 && (!bestEdgeLine || effectiveD < bestEdgeDistPx)) {
+          bestEdgeDistPx = effectiveD;
+          bestEdgePt = { x: px, y: py };
+          bestEdgeLine = l;
+          bestAnchorBonus = touchesAnchor;
+        }
+      }
+
+      if (bestEdgePt) {
+        guidedLine = bestEdgeLine;
+        snapType = bestAnchorBonus ? 'line' : 'edge';
+        return bestEdgePt;
+      }
+
+      // 3. Soft 0° / 90° ortho guide relative to adjacent anchor point (smoothly releases if pulled off-axis)
+      if (anchor) {
+        const sa = worldToScreen(anchor.x, anchor.y);
+        const dxPx = Math.abs(sx - sa.x);
+        const dyPx = Math.abs(sy - sa.y);
+        if (dyPx < 10 && dxPx > 14) {
+          snapType = 'ortho';
+          const snapped = { x: raw.x, y: anchor.y };
+          orthoGuide = { x1: anchor.x, y1: anchor.y, x2: snapped.x, y2: snapped.y };
+          return snapped;
+        }
+        if (dxPx < 10 && dyPx > 14) {
+          snapType = 'ortho';
+          const snapped = { x: anchor.x, y: raw.y };
+          orthoGuide = { x1: anchor.x, y1: anchor.y, x2: snapped.x, y2: snapped.y };
+          return snapped;
+        }
+      }
+
+      const step = getGridStep();
+      snapType = 'grid';
+      return {
+        x: Math.round(raw.x / step) * step,
+        y: Math.round(raw.y / step) * step,
+      };
+    }
+
+    // Returns the adjacent corner point used for straight-line / ortho guidance
+    function getActiveAnchor(dragV) {
+      if (dragV) {
+        if (dragV.kind === 'active' && dragV.idx > 0) return activePoints[dragV.idx - 1];
+        if (dragV.kind === 'poly') {
+          const poly = polygons.find(p => p.id === dragV.polyId);
+          if (poly && poly.points.length >= 2) {
+            const prevIdx = (dragV.idx - 1 + poly.points.length) % poly.points.length;
+            return poly.points[prevIdx];
+          }
+        }
+        return null;
+      }
+      if (tool === 'area' && activePoints.length > 0) return activePoints[activePoints.length - 1];
+      if (tool === 'line' && startPoint) return startPoint;
+      return null;
+    }
+
+    // --- Vertex & Midpoint Hit-Testing for Drag-to-Refine ---
+    function findVertexHit(sx, sy) {
+      const hitR = 22; // comfortable thumb target on mobile
+      // 1. Check active (in-progress) polygon corners
+      for (let i = 0; i < activePoints.length; i++) {
+        const sp = worldToScreen(activePoints[i].x, activePoints[i].y);
+        if (Math.hypot(sp.x - sx, sp.y - sy) <= hitR) {
+          return { kind: 'active', polyId: null, idx: i };
+        }
+      }
+      // 2. Check selected closed polygon corners (and its '+' edge midpoints)
+      if (selectedPolyId != null) {
+        const poly = polygons.find(p => p.id === selectedPolyId);
+        if (poly && !poly.locked && isPolyVisible(poly)) {
+          for (let i = 0; i < poly.points.length; i++) {
+            const sp = worldToScreen(poly.points[i].x, poly.points[i].y);
+            if (Math.hypot(sp.x - sx, sp.y - sy) <= hitR) {
+              return { kind: 'poly', polyId: poly.id, idx: i };
+            }
+          }
+          // Check '+' midpoint handles to insert a new corner along curved edges
+          for (let i = 0; i < poly.points.length; i++) {
+            const a = poly.points[i];
+            const b = poly.points[(i + 1) % poly.points.length];
+            const m = worldToScreen((a.x + b.x) / 2, (a.y + b.y) / 2);
+            if (Math.hypot(m.x - sx, m.y - sy) <= 18) {
+              return { kind: 'midpoint', polyId: poly.id, idx: i + 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            }
+          }
+        }
+      }
+      // 3. Check corners of any other closed polygon
+      for (const poly of polygons) {
+        if (poly.id === selectedPolyId || poly.locked || !isPolyVisible(poly)) continue;
+        for (let i = 0; i < poly.points.length; i++) {
+          const sp = worldToScreen(poly.points[i].x, poly.points[i].y);
+          if (Math.hypot(sp.x - sx, sp.y - sy) <= hitR) {
+            return { kind: 'poly', polyId: poly.id, idx: i };
+          }
+        }
+      }
+      return null;
+    }
+
+    // --- Area & Unit Math (Origin-Shifted Shoelace Formula: zero large-coord error) ---
+    function polygonAreaWorld(points) {
+      if (points.length < 3) return 0;
+      const ox = points[0].x;
+      const oy = points[0].y;
+      let sum = 0;
+      for (let i = 0; i < points.length; i++) {
+        const ax = points[i].x - ox;
+        const ay = points[i].y - oy;
+        const next = points[(i + 1) % points.length];
+        const bx = next.x - ox;
+        const by = next.y - oy;
+        sum += ax * by - bx * ay;
+      }
+      return Math.abs(sum) / 2;
+    }
+
+    // Detects crossed/bowtie edges so users are warned before trusting a self-intersecting area
+    function segmentsCross(a, b, c, d) {
+      const orient = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+      const o1 = orient(a, b, c);
+      const o2 = orient(a, b, d);
+      const o3 = orient(c, d, a);
+      const o4 = orient(c, d, b);
+      return ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) &&
+             ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0));
+    }
+
+    function isSelfIntersecting(points) {
+      const n = points.length;
+      if (n < 4) return false;
+      for (let i = 0; i < n; i++) {
+        const a = points[i], b = points[(i + 1) % n];
+        for (let j = i + 2; j < n; j++) {
+          if (i === 0 && j === n - 1) continue; // adjacent wrap-around edge
+          const c = points[j], d = points[(j + 1) % n];
+          if (segmentsCross(a, b, c, d)) return true;
+        }
+      }
+      return false;
+    }
+
+    function polygonPerimeterWorld(points) {
+      if (points.length < 2) return 0;
+      let total = 0;
+      for (let i = 0; i < points.length; i++) {
+        total += dist(points[i], points[(i + 1) % points.length]);
+      }
+      return total;
+    }
+
+    function polygonCentroid(points) {
+      let cx = 0, cy = 0;
+      for (const p of points) { cx += p.x; cy += p.y; }
+      return { x: cx / points.length, y: cy / points.length };
+    }
+
+    function formatArea(worldArea) {
+      const cfg = UNIT_CONFIG[unitKey];
+      const val = worldArea * scaleFactor * scaleFactor * cfg.areaScale;
+      const absVal = Math.abs(val);
+      const digits = absVal >= 1000 ? 0 : (absVal >= 100 ? 1 : (absVal >= 1 ? 2 : 3));
+      return val.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + ' ' + cfg.areaLabel;
+    }
+
+    function formatLen(worldLen) {
+      const cfg = UNIT_CONFIG[unitKey];
+      const val = worldLen * scaleFactor * cfg.lenScale;
+      const digits = val >= 1000 ? 1 : 2;
+      return val.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + ' ' + cfg.lenLabel;
+    }
+
+    // --- Bounds & Fit-to-Screen ---
+    function fitDrawingToScreen() {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const expand = (x, y) => {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      };
+
+      for (const l of lines) { expand(l.x1, l.y1); expand(l.x2, l.y2); }
+      for (const p of polygons) { for (const pt of p.points) expand(pt.x, pt.y); }
+
+      if (!Number.isFinite(minX)) {
+        fitZoom = 28;
+        cam = { ox: viewWidth * 0.15, oy: viewHeight * 0.85, zoom: 28 };
+        requestDraw();
+        return;
+      }
+
+      const w = Math.max(maxX - minX, 1e-4);
+      const h = Math.max(maxY - minY, 1e-4);
+      const pad = 32;
+      const availW = Math.max(40, viewWidth - pad * 2);
+      const availH = Math.max(40, viewHeight - pad * 2);
+
+      fitZoom = Math.min(availW / w, availH / h);
+      cam.zoom = fitZoom;
+      cam.ox = viewWidth / 2 - ((minX + maxX) / 2) * cam.zoom;
+      cam.oy = viewHeight / 2 + ((minY + maxY) / 2) * cam.zoom;
+      requestDraw();
+    }
+
+    // --- History ---
+    function saveHistory() {
+      history.push({
+        lines: lines.slice(),
+        cadTexts: cadTexts.slice(),
+        polygons: polygons.map(p => ({ ...p, points: p.points.map(pt => ({ ...pt })) })),
+        nextPolyId,
+        selectedPolyId,
+        loadedFileName,
+      });
+      if (history.length > 25) history.shift();
+      redoHistory = [];
+    }
+
+    // --- Sample Irregular CAD Plan ---
+    function loadSamplePlan() {
+      saveHistory();
+      const pts = [
+        { x: 0, y: 0 }, { x: 9000, y: 0 }, { x: 9000, y: 3000 }, { x: 14000, y: 5000 },
+        { x: 14000, y: 10000 }, { x: 5000, y: 10000 }, { x: 5000, y: 6000 }, { x: 0, y: 6000 },
+      ];
+      const newLines = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        newLines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: '#e2e8f0' });
+      }
+      newLines.push({ x1: 5000, y1: 0, x2: 5000, y2: 6000, color: '#38bdf8' });
+      newLines.push({ x1: 5000, y1: 6000, x2: 10000, y2: 6000, color: '#38bdf8' });
+      // Sample curved door swing in mm
+      addArcSegments(newLines, 5000, 3000, 1200, 0, Math.PI / 2, '#facc15', 36);
+      newLines.push({ x1: 5000, y1: 3000, x2: 6200, y2: 3000, color: '#facc15' });
+
+      lines = newLines;
+      cadTexts = [
+        { x: 2500, y: 3000, text: 'OFFICE', height: 480, rotation: 0, color: '#38bdf8' },
+        { x: 9500, y: 8000, text: 'MAIN HALL', height: 520, rotation: 0, color: '#e2e8f0' },
+        { x: 9500, y: 3000, text: 'LOT B', height: 450, rotation: 0, color: '#4ade80' },
+      ];
+      polygons = [];
+      activePoints = [];
+      startPoint = null;
+      rectStart = null;
+      rulerPoints = [];
+      selectedPolyId = null;
+      loadedFileName = 'Sample Plan (mm)';
+      unitKey = 'mm';
+      unitSelect.value = 'mm';
+      tool = 'area';
+      rebuildColorBuckets();
+      fitDrawingToScreen();
+      updateUI();
+      showToast('Loaded sample plan · Drag to pan, pinch to zoom, tap corners', 'ok', 3200);
+    }
+
+    // --- High-Detail Geometry Helpers ---
+    function addArcSegments(out, cx, cy, r, startRad, endRad, color = '#e2e8f0', stepsPerCircle = 64, xform = null) {
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r) || r <= 0) return;
+      let sweep = endRad - startRad;
+      while (sweep <= 0) sweep += Math.PI * 2;
+      const segs = Math.max(12, Math.min(120, Math.ceil((sweep / (Math.PI * 2)) * stepsPerCircle)));
+      let prev = { x: cx + r * Math.cos(startRad), y: cy + r * Math.sin(startRad) };
+      if (xform) prev = xform(prev.x, prev.y);
+      for (let i = 1; i <= segs; i++) {
+        const a = startRad + (sweep * i) / segs;
+        let next = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+        if (xform) next = xform(next.x, next.y);
+        out.push({ x1: prev.x, y1: prev.y, x2: next.x, y2: next.y, color });
+        prev = next;
+      }
+    }
+
+    // Supports AutoCAD polyline bulge factor (curved walls / rounded corners!)
+    function addBulgeSegment(out, p1, p2, bulge, color, xform = null) {
+      if (!bulge || Math.abs(bulge) < 1e-6) {
+        const a = xform ? xform(p1.x, p1.y) : p1;
+        const b = xform ? xform(p2.x, p2.y) : p2;
+        out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color });
+        return;
+      }
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const chord = Math.hypot(dx, dy);
+      if (chord < 1e-9) return;
+      const theta = 4 * Math.atan(bulge);
+      const radius = Math.abs(chord / (2 * Math.sin(theta / 2)));
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      const h = (chord / 2) * ((1 - bulge * bulge) / (2 * bulge));
+      const nx = -dy / chord;
+      const ny = dx / chord;
+      const cx = midX + nx * h;
+      const cy = midY + ny * h;
+      const sa = Math.atan2(p1.y - cy, p1.x - cx);
+      const segs = Math.max(8, Math.min(48, Math.ceil(Math.abs(theta) / (Math.PI / 18))));
+      let prev = xform ? xform(p1.x, p1.y) : p1;
+      for (let i = 1; i <= segs; i++) {
+        const a = sa + (theta * i) / segs;
+        let pt = { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
+        if (xform) pt = xform(pt.x, pt.y);
+        out.push({ x1: prev.x, y1: prev.y, x2: pt.x, y2: pt.y, color });
+        prev = pt;
+      }
+    }
+
+    function addEllipseSegments(out, cx, cy, mx, my, ratio, startRad, endRad, color, xform = null) {
+      const rx = Math.hypot(mx, my);
+      if (!Number.isFinite(rx) || rx <= 0 || !Number.isFinite(ratio)) return;
+      const ry = rx * Math.abs(ratio);
+      const rot = Math.atan2(my, mx);
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      let sweep = endRad - startRad;
+      while (sweep <= 0) sweep += Math.PI * 2;
+      const segs = Math.max(16, Math.min(96, Math.ceil((sweep / (Math.PI * 2)) * 64)));
+      let prev = null;
+      for (let i = 0; i <= segs; i++) {
+        const t = startRad + (sweep * i) / segs;
+        const lx = rx * Math.cos(t);
+        const ly = ry * Math.sin(t);
+        let pt = { x: cx + lx * cosR - ly * sinR, y: cy + lx * sinR + ly * cosR };
+        if (xform) pt = xform(pt.x, pt.y);
+        if (prev) out.push({ x1: prev.x, y1: prev.y, x2: pt.x, y2: pt.y, color });
+        prev = pt;
+      }
+    }
+
+    function cleanCadText(raw) {
+      if (!raw) return '';
+      return String(raw)
+        .replace(/\\P/gi, ' ')
+        .replace(/\\~/g, ' ')
+        .replace(/\\[a-zA-Z][^;]*;/g, '')
+        .replace(/[{}]/g, '')
+        .replace(/%%d/gi, '°')
+        .replace(/%%c/gi, 'Ø')
+        .replace(/%%p/gi, '±')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isClosedFlag(flag) {
+      return (Number(flag) & 1) === 1;
+    }
+
+    function makeAffine(tx, ty, sx, sy, rotRad) {
+      const c = Math.cos(rotRad || 0);
+      const s = Math.sin(rotRad || 0);
+      return (x, y) => {
+        const px = x * sx;
+        const py = y * sy;
+        return {
+          x: tx + px * c - py * s,
+          y: ty + px * s + py * c,
+        };
+      };
+    }
+
+    // --- Pure JS High-Detail DXF Parser (with colors, bulges, blocks & text) ---
+    function parseDXF(text) {
+      const rawLines = text.split(/\r?\n/);
+      const pairs = [];
+      for (let i = 0; i + 1 < rawLines.length; i += 2) {
+        pairs.push([parseInt(rawLines[i].trim(), 10), rawLines[i + 1].trim()]);
+      }
+
+      const layerColors = new Map();
+      const blocks = new Map();
+      const modelEntities = [];
+
+      let section = '';
+      let curLayer = null;
+      let curBlock = null;
+      let curEnt = null;
+      let polyEnt = null;
+
+      const pushEntity = (ent) => {
+        if (!ent) return;
+        if (section === 'BLOCKS' && curBlock) curBlock.entities.push(ent);
+        else if (section === 'ENTITIES') modelEntities.push(ent);
+      };
+
+      for (let i = 0; i < pairs.length; i++) {
+        const [code, val] = pairs[i];
+        if (code === 2 && (val === 'TABLES' || val === 'BLOCKS' || val === 'ENTITIES' || val === 'HEADER')) {
+          section = val; continue;
+        }
+        if (code === 0 && val === 'ENDSEC') {
+          if (curEnt) { pushEntity(curEnt); curEnt = null; }
+          section = ''; continue;
+        }
+
+        if (section === 'TABLES') {
+          if (code === 0 && val === 'LAYER') curLayer = { name: '', color: 7 };
+          else if (curLayer && code === 2) curLayer.name = val;
+          else if (curLayer && code === 62) {
+            curLayer.color = Math.abs(parseInt(val, 10) || 7);
+            if (curLayer.name) layerColors.set(curLayer.name, aciToHex(curLayer.color));
+          } else if (code === 0 && val === 'ENDTAB') curLayer = null;
+          continue;
+        }
+
+        if (section === 'BLOCKS') {
+          if (code === 0 && val === 'BLOCK') {
+            if (curEnt) { pushEntity(curEnt); curEnt = null; }
+            curBlock = { name: '', entities: [] }; continue;
+          }
+          if (code === 0 && val === 'ENDBLK') {
+            if (curEnt) { pushEntity(curEnt); curEnt = null; }
+            if (curBlock && curBlock.name) blocks.set(curBlock.name, curBlock.entities);
+            curBlock = null; continue;
+          }
+          if (curBlock && !curEnt && code === 2 && !curBlock.name) { curBlock.name = val; continue; }
+        }
+
+        if (section === 'ENTITIES' || (section === 'BLOCKS' && curBlock)) {
+          if (code === 0) {
+            if (val === 'VERTEX' && polyEnt) {
+              polyEnt.verts.push({ x: NaN, y: NaN, bulge: 0 });
+              continue;
+            }
+            if (val === 'SEQEND' && polyEnt) {
+              pushEntity(polyEnt);
+              polyEnt = null;
+              continue;
+            }
+            if (curEnt) { pushEntity(curEnt); curEnt = null; }
+            if (val === 'POLYLINE') {
+              polyEnt = { type: 'POLYLINE', verts: [], closed: false, layer: '', colorIdx: null };
+            } else {
+              curEnt = { type: val, verts: [], closed: false, layer: '', colorIdx: null };
+            }
+            continue;
+          }
+
+          const target = (polyEnt && polyEnt.verts.length === 0) ? polyEnt : curEnt;
+          if (polyEnt && polyEnt.verts.length > 0 && !curEnt) {
+            const v = polyEnt.verts[polyEnt.verts.length - 1];
+            const num = parseFloat(val);
+            if (code === 10) v.x = num;
+            else if (code === 20) v.y = num;
+            else if (code === 42) v.bulge = num;
+            continue;
+          }
+          if (!target) continue;
+
+          const num = parseFloat(val);
+          if (code === 8) target.layer = val;
+          else if (code === 62) target.colorIdx = Math.abs(parseInt(val, 10) || 7);
+          else if (target.type === 'LINE') {
+            if (code === 10) target.x1 = num;
+            else if (code === 20) target.y1 = num;
+            else if (code === 11) target.x2 = num;
+            else if (code === 21) target.y2 = num;
+          } else if (target.type === 'LWPOLYLINE') {
+            if (code === 70) target.closed = isClosedFlag(val);
+            else if (code === 10) target.verts.push({ x: num, y: NaN, bulge: 0 });
+            else if (code === 20 && target.verts.length) target.verts[target.verts.length - 1].y = num;
+            else if (code === 42 && target.verts.length) target.verts[target.verts.length - 1].bulge = num;
+          } else if (target.type === 'POLYLINE' && code === 70) {
+            target.closed = isClosedFlag(val);
+          } else if (target.type === 'CIRCLE' || target.type === 'ARC') {
+            if (code === 10) target.cx = num;
+            else if (code === 20) target.cy = num;
+            else if (code === 40) target.r = num;
+            else if (code === 50) target.sa = num;
+            else if (code === 51) target.ea = num;
+          } else if (target.type === 'ELLIPSE') {
+            if (code === 10) target.cx = num;
+            else if (code === 20) target.cy = num;
+            else if (code === 11) target.mx = num;
+            else if (code === 21) target.my = num;
+            else if (code === 40) target.ratio = num;
+            else if (code === 41) target.sa = num;
+            else if (code === 42) target.ea = num;
+          } else if (target.type === 'TEXT' || target.type === 'MTEXT') {
+            if (code === 10) target.x = num;
+            else if (code === 20) target.y = num;
+            else if (code === 40) target.height = num;
+            else if (code === 50) target.rot = num;
+            else if (code === 1 || code === 3) target.text = (target.text || '') + val;
+          } else if (target.type === 'DIMENSION') {
+            if (code === 2) target.blockName = val;
+            else if (code === 1) target.text = val;
+            else if (code === 42) target.meas = num;
+            else if (code === 11) target.tx = num;
+            else if (code === 21) target.ty = num;
+          } else if (target.type === 'INSERT') {
+            if (code === 2) target.blockName = val;
+            else if (code === 10) target.tx = num;
+            else if (code === 20) target.ty = num;
+            else if (code === 41) target.sx = num;
+            else if (code === 42) target.sy = num;
+            else if (code === 50) target.rot = num;
+          }
+        }
+      }
+
+      const outLines = [];
+      const outTexts = [];
+
+      const emit = (ent, xform, depth) => {
+        if (!ent || depth > 5) return;
+        const color = (ent.colorIdx != null && ent.colorIdx !== 256)
+          ? aciToHex(ent.colorIdx)
+          : (layerColors.get(ent.layer) || '#e2e8f0');
+
+        if (ent.type === 'LINE') {
+          if ([ent.x1, ent.y1, ent.x2, ent.y2].every(Number.isFinite)) {
+            const a = xform ? xform(ent.x1, ent.y1) : { x: ent.x1, y: ent.y1 };
+            const b = xform ? xform(ent.x2, ent.y2) : { x: ent.x2, y: ent.y2 };
+            outLines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color });
+          }
+        } else if (ent.type === 'LWPOLYLINE' || ent.type === 'POLYLINE') {
+          const v = ent.verts.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+          for (let i = 0; i < v.length - 1; i++) {
+            addBulgeSegment(outLines, v[i], v[i + 1], v[i].bulge || 0, color, xform);
+          }
+          if (ent.closed && v.length >= 3) {
+            addBulgeSegment(outLines, v[v.length - 1], v[0], v[v.length - 1].bulge || 0, color, xform);
+          }
+        } else if (ent.type === 'CIRCLE') {
+          addArcSegments(outLines, ent.cx, ent.cy, ent.r, 0, Math.PI * 2, color, 64, xform);
+        } else if (ent.type === 'ARC') {
+          addArcSegments(outLines, ent.cx, ent.cy, ent.r, (ent.sa || 0) * Math.PI / 180, (ent.ea || 360) * Math.PI / 180, color, 64, xform);
+        } else if (ent.type === 'ELLIPSE') {
+          addEllipseSegments(outLines, ent.cx, ent.cy, ent.mx, ent.my, ent.ratio || 1, ent.sa || 0, ent.ea || Math.PI * 2, color, xform);
+        } else if ((ent.type === 'TEXT' || ent.type === 'MTEXT') && ent.text) {
+          const cleaned = cleanCadText(ent.text);
+          if (cleaned && Number.isFinite(ent.x) && Number.isFinite(ent.y)) {
+            const p = xform ? xform(ent.x, ent.y) : { x: ent.x, y: ent.y };
+            outTexts.push({ x: p.x, y: p.y, text: cleaned, height: ent.height || 0.4, rotation: (ent.rot || 0) * Math.PI / 180, color });
+          }
+        } else if (ent.type === 'DIMENSION') {
+          if (ent.blockName && blocks.has(ent.blockName)) {
+            for (const ce of blocks.get(ent.blockName)) emit(ce, xform, depth + 1);
+          }
+          const rawOverride = ent.text && ent.text !== '<>' ? cleanCadText(ent.text) : '';
+          const dimLabel = rawOverride || (Number.isFinite(ent.meas) && ent.meas > 0 ? Math.round(ent.meas).toLocaleString('en-US') : '');
+          if (dimLabel && Number.isFinite(ent.tx) && Number.isFinite(ent.ty)) {
+            const p = xform ? xform(ent.tx, ent.ty) : { x: ent.tx, y: ent.ty };
+            outTexts.push({ x: p.x, y: p.y, text: dimLabel, height: 180, rotation: 0, color: '#fde047' });
+          }
+        } else if (ent.type === 'INSERT' && ent.blockName && blocks.has(ent.blockName)) {
+          const childXf = makeAffine(ent.tx || 0, ent.ty || 0, ent.sx ?? 1, ent.sy ?? 1, (ent.rot || 0) * Math.PI / 180);
+          const combined = xform ? (x, y) => { const p = childXf(x, y); return xform(p.x, p.y); } : childXf;
+          for (const ce of blocks.get(ent.blockName)) emit(ce, combined, depth + 1);
+        }
+      };
+
+      for (const e of modelEntities) emit(e, null, 0);
+      return { lines: outLines, texts: outTexts };
+    }
+
+    // --- Real Browser DWG Reader (LibreDWG WebAssembly) ---
+    async function ensureLibreDwg() {
+      if (libredwgInstance && libredwgModule) return { libredwg: libredwgInstance, mod: libredwgModule };
+      showToast('Loading open-source LibreDWG reader (first time only)…', 'info', 0);
+      const bases = [
+        'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.4',
+        'https://unpkg.com/@mlightcad/libredwg-web@0.9.4',
+      ];
+      let lastErr = null;
+      for (const base of bases) {
+        try {
+          const modUrl = base.includes('jsdelivr') ? `${base}/+esm` : `${base}/dist/libredwg-web.js`;
+          const mod = await import(modUrl);
+          const LibreDwg = mod.LibreDwg || (mod.default && mod.default.LibreDwg);
+          if (!LibreDwg || typeof LibreDwg.create !== 'function') {
+            throw new Error('LibreDWG module loaded without create() API.');
+          }
+          let instance = null;
+          for (const wasmDir of [`${base}/wasm`, `${base}/wasm/`]) {
+            try { instance = await LibreDwg.create(wasmDir); break; } catch (wErr) { lastErr = wErr; }
+          }
+          if (!instance) instance = await LibreDwg.create();
+          libredwgModule = mod;
+          libredwgInstance = instance;
+          return { libredwg: instance, mod };
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      const msg = lastErr && lastErr.message ? lastErr.message : String(lastErr);
+      if (!navigator.onLine) {
+        throw new Error(`You are offline and the DWG reader is not cached yet. Go online once, tap "Cache DWG" (or open any .dwg), and it will be saved for offline use. You can still open .dxf files offline right now.`);
+      }
+      throw new Error(`Could not load LibreDWG WebAssembly (${msg}). Check your connection and try again, or convert to .dxf.`);
+    }
+
+    function extractDwgGeometry(db) {
+      const outLines = [];
+      const outTexts = [];
+      const entities = (db && Array.isArray(db.entities)) ? db.entities : [];
+
+      // Build layer color map from db.tables.LAYER if available
+      const layerColors = new Map();
+      const layerTable = (db && db.tables && (db.tables.LAYER || db.tables.layer)) || null;
+      const layerEntries = layerTable && Array.isArray(layerTable.entries) ? layerTable.entries : (Array.isArray(layerTable) ? layerTable : []);
+      for (const lyr of layerEntries) {
+        if (lyr && lyr.name) layerColors.set(lyr.name, aciToHex(Math.abs(Number(lyr.colorIndex ?? lyr.color ?? 7))));
+      }
+
+      // Build block map for INSERT expansion (restores doors, furniture, symbols & title blocks!)
+      const blockMap = new Map();
+      const bRecs = (db && db.tables && (db.tables.BLOCK_RECORD || db.tables.blockRecord)) || null;
+      const bList = bRecs && Array.isArray(bRecs.entries) ? bRecs.entries : (Array.isArray(bRecs) ? bRecs : []);
+      for (const br of bList) {
+        if (br && br.name && Array.isArray(br.entities)) blockMap.set(br.name, br.entities);
+      }
+      if (db && db.blocks && typeof db.blocks === 'object') {
+        for (const [name, blk] of Object.entries(db.blocks)) {
+          if (blk && Array.isArray(blk.entities)) blockMap.set(name, blk.entities);
+        }
+      }
+
+      const getXY = (pt) => {
+        if (!pt) return null;
+        const x = Number(pt.x), y = Number(pt.y);
+        return (Number.isFinite(x) && Number.isFinite(y)) ? { x, y } : null;
+      };
+
+      const entColor = (ent) => {
+        const ci = Number(ent.colorIndex ?? ent.color);
+        if (Number.isFinite(ci) && ci > 0 && ci !== 256) return aciToHex(ci);
+        if (ent.layer && layerColors.has(ent.layer)) return layerColors.get(ent.layer);
+        return '#e2e8f0';
+      };
+
+      const emit = (ent, xform, depth) => {
+        if (!ent || depth > 5) return;
+        const type = String(ent.type || '').toUpperCase();
+        const color = entColor(ent);
+
+        if (type === 'LINE') {
+          const a = getXY(ent.startPoint || ent.start);
+          const b = getXY(ent.endPoint || ent.end);
+          if (a && b) {
+            const p1 = xform ? xform(a.x, a.y) : a;
+            const p2 = xform ? xform(b.x, b.y) : b;
+            outLines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color });
+          }
+        } else if (type.includes('POLYLINE')) {
+          const rawVerts = ent.vertices || ent.points || [];
+          const verts = rawVerts.map(v => {
+            const xy = getXY(v.position || v.location || v);
+            return xy ? { x: xy.x, y: xy.y, bulge: Number(v.bulge || 0) } : null;
+          }).filter(Boolean);
+          for (let i = 0; i < verts.length - 1; i++) {
+            addBulgeSegment(outLines, verts[i], verts[i + 1], verts[i].bulge, color, xform);
+          }
+          const closed = Boolean(ent.closed) || isClosedFlag(ent.flag);
+          if (closed && verts.length >= 3) {
+            addBulgeSegment(outLines, verts[verts.length - 1], verts[0], verts[verts.length - 1].bulge, color, xform);
+          }
+        } else if (type === 'CIRCLE') {
+          const c = getXY(ent.center);
+          const r = Number(ent.radius);
+          if (c && Number.isFinite(r)) addArcSegments(outLines, c.x, c.y, r, 0, Math.PI * 2, color, 64, xform);
+        } else if (type === 'ARC') {
+          const c = getXY(ent.center);
+          const r = Number(ent.radius);
+          const sa = Number(ent.startAngle ?? 0);
+          const ea = Number(ent.endAngle ?? Math.PI * 2);
+          if (c && Number.isFinite(r)) {
+            const toRad = (Math.abs(sa) > Math.PI * 2 || Math.abs(ea) > Math.PI * 2) ? (Math.PI / 180) : 1;
+            addArcSegments(outLines, c.x, c.y, r, sa * toRad, ea * toRad, color, 64, xform);
+          }
+        } else if (type === 'ELLIPSE') {
+          const c = getXY(ent.center);
+          const maj = getXY(ent.majorAxisEndPoint || ent.majorAxis);
+          const ratio = Number(ent.axisRatio ?? ent.ratio ?? 1);
+          if (c && maj) {
+            addEllipseSegments(outLines, c.x, c.y, maj.x, maj.y, ratio, Number(ent.startAngle ?? 0), Number(ent.endAngle ?? Math.PI * 2), color, xform);
+          }
+        } else if (type === 'SPLINE') {
+          const raw = ent.fitPoints || ent.controlPoints || [];
+          const pts = raw.map(p => getXY(p)).filter(Boolean);
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p1 = xform ? xform(pts[i].x, pts[i].y) : pts[i];
+            const p2 = xform ? xform(pts[i + 1].x, pts[i + 1].y) : pts[i + 1];
+            outLines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color });
+          }
+        } else if (type.includes('DIMENSION')) {
+          // Extract anonymous dimension block geometry if present
+          const dimBlkName = ent.blockName || ent.geometryBlockName || ent.name;
+          if (dimBlkName && blockMap.has(dimBlkName)) {
+            for (const ce of blockMap.get(dimBlkName)) emit(ce, xform, depth + 1);
+          }
+          // Also display exact CAD dimension text/value at text midpoint if provided
+          const rawMeas = Number(ent.actualMeasurement ?? ent.measurement);
+          const rawOverride = ent.text && ent.text !== '<>' ? cleanCadText(ent.text) : '';
+          const dimLabel = rawOverride || (Number.isFinite(rawMeas) && rawMeas > 0 ? Math.round(rawMeas).toLocaleString('en-US') : '');
+          const pos = getXY(ent.textMidpoint || ent.textPoint || ent.definitionPoint);
+          if (dimLabel && pos) {
+            const p = xform ? xform(pos.x, pos.y) : pos;
+            outTexts.push({ x: p.x, y: p.y, text: dimLabel, height: Number(ent.textHeight || 160), rotation: 0, color: '#fde047' });
+          }
+        } else if (type === 'TEXT' || type === 'MTEXT' || type === 'ATTRIB') {
+          const rawText = ent.text || ent.contents || ent.string || '';
+          const cleaned = cleanCadText(rawText);
+          const pos = getXY(ent.startPoint || ent.insertionPoint || ent.position);
+          if (cleaned && pos) {
+            const p = xform ? xform(pos.x, pos.y) : pos;
+            const rot = Number(ent.rotation ?? 0);
+            const rotRad = Math.abs(rot) > Math.PI * 2 ? rot * Math.PI / 180 : rot;
+            outTexts.push({ x: p.x, y: p.y, text: cleaned, height: Number(ent.textHeight || ent.height || 0.3), rotation: rotRad, color });
+          }
+        } else if (type === 'INSERT') {
+          const bName = ent.name || ent.blockName;
+          const bEnts = bName && blockMap.get(bName);
+          if (bEnts && bEnts.length > 0) {
+            const ins = getXY(ent.insertionPoint || ent.position) || { x: 0, y: 0 };
+            const sx = Number(ent.xScale ?? ent.scaleX ?? 1);
+            const sy = Number(ent.yScale ?? ent.scaleY ?? 1);
+            const rot = Number(ent.rotation ?? 0);
+            const rotRad = Math.abs(rot) > Math.PI * 2 ? rot * Math.PI / 180 : rot;
+            const childXf = makeAffine(ins.x, ins.y, sx, sy, rotRad);
+            const combined = xform ? (x, y) => { const p = childXf(x, y); return xform(p.x, p.y); } : childXf;
+            for (const ce of bEnts) emit(ce, combined, depth + 1);
+          }
+        }
+      };
+
+      for (const e of entities) emit(e, null, 0);
+      return { lines: outLines, texts: outTexts };
+    }
+
+    async function handleCadFile(file) {
+      if (!file) return;
+      const parts = file.name.trim().split('.');
+      const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+
+      try {
+        let geom = { lines: [], texts: [] };
+        if (ext === 'dxf') {
+          showToast(`Reading ${file.name}…`, 'info', 0);
+          geom = parseDXF(await file.text());
+        } else if (ext === 'dwg') {
+          const { libredwg, mod } = await ensureLibreDwg();
+          showToast(`Parsing high-detail DWG ${file.name}…`, 'info', 0);
+          const buf = await file.arrayBuffer();
+          const DwgFileType = mod.Dwg_File_Type || (mod.default && mod.default.Dwg_File_Type);
+          const dwgData = libredwg.dwg_read_data(new Uint8Array(buf), DwgFileType ? DwgFileType.DWG : 0);
+          if (!dwgData) throw new Error('Could not decode this DWG file version.');
+          const db = libredwg.convert(dwgData);
+          if (typeof libredwg.dwg_free === 'function') libredwg.dwg_free(dwgData);
+          geom = extractDwgGeometry(db);
+        } else {
+          showToast('Please select a .dwg or .dxf file.', 'error', 4000);
+          return;
+        }
+
+        if (geom.lines.length === 0) {
+          showToast(`Opened ${file.name}, but no 2D CAD geometry was found.`, 'error', 5000);
+          return;
+        }
+
+        saveHistory();
+        lines = geom.lines;
+        cadTexts = geom.texts;
+        polygons = [];
+        activePoints = [];
+        startPoint = null;
+        selectedPolyId = null;
+        loadedFileName = file.name;
+        tool = 'area';
+        rebuildColorBuckets();
+        fitDrawingToScreen();
+        updateUI();
+        showToast(`Loaded ${file.name}: ${lines.length} segs, ${cadTexts.length} labels`, 'ok', 4000);
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        showToast(msg.includes('Could not fetch LibreDWG') ? msg : `DWG load failed: ${msg}`, 'error', 7500);
+      } finally {
+        cadFileInput.value = '';
+      }
+    }
+
+    // --- Auto-Save to Phone Storage (safe try/catch + IndexedDB for CAD drawing) ---
+    const CAD_IDB_NAME = 'measurepro_cad_db';
+    const CAD_IDB_STORE = 'cad';
+    const CAD_IDB_KEY = 'current';
+    let savedCamToRestore = null;
+
+    function openCadIDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(CAD_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(CAD_IDB_STORE)) {
+            db.createObjectStore(CAD_IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('IDB open failed'));
+      });
+    }
+
+    async function saveCadToIDB() {
+      try {
+        const db = await openCadIDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(CAD_IDB_STORE, 'readwrite');
+          const store = tx.objectStore(CAD_IDB_STORE);
+          if (lines.length === 0 && cadTexts.length === 0) {
+            store.delete(CAD_IDB_KEY);
+          } else {
+            store.put({
+              lines,
+              cadTexts,
+              loadedFileName,
+              savedAt: Date.now(),
+            }, CAD_IDB_KEY);
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch {}
+    }
+
+    async function restoreCadFromIDB() {
+      try {
+        if (lines.length > 0) return; // User already loaded a new drawing
+        const db = await openCadIDB();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(CAD_IDB_STORE, 'readonly');
+          const req = tx.objectStore(CAD_IDB_STORE).get(CAD_IDB_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        if (!saved || !Array.isArray(saved.lines) || saved.lines.length === 0) return;
+        if (lines.length > 0) return;
+        isRestoringCad = true;
+        lines = saved.lines;
+        cadTexts = Array.isArray(saved.cadTexts) ? saved.cadTexts : [];
+        if (saved.loadedFileName) loadedFileName = saved.loadedFileName;
+        rebuildColorBuckets();
+        isRestoringCad = false;
+        if (savedCamToRestore && Number.isFinite(savedCamToRestore.zoom) && savedCamToRestore.zoom > 0) {
+          cam.ox = savedCamToRestore.ox;
+          cam.oy = savedCamToRestore.oy;
+          cam.zoom = savedCamToRestore.zoom;
+        } else {
+          fitDrawingToScreen();
+        }
+        updateUI();
+        requestDraw();
+        showToast(`Restored ${loadedFileName || 'CAD drawing'} (${lines.length} segs)`, 'info', 2600);
+      } catch {
+        isRestoringCad = false;
+      }
+    }
+
+    function persistState() {
+      try {
+        const payload = {
+          polygons: polygons.map(p => ({
+            id: p.id,
+            name: p.name,
+            colorIdx: p.colorIdx,
+            locked: !!p.locked,
+            deduct: !!p.deduct,
+            thicknessMm: p.thicknessMm ? String(p.thicknessMm) : '',
+            layerId: p.layerId || activeLayerId,
+            points: p.points.map(pt => ({ x: pt.x, y: pt.y })),
+          })),
+          pinnedRulers: pinnedRulers.map(r => ({
+            id: r.id,
+            layerId: r.layerId || activeLayerId,
+            points: r.points.map(pt => ({ x: pt.x, y: pt.y })),
+          })),
+          nextRulerId,
+          layers: layers.map(l => ({ id: l.id, name: l.name, visible: l.visible !== false })),
+          nextLayerId,
+          activeLayerId,
+          nextPolyId,
+          unitKey,
+          scaleFactor,
+          loadedFileName,
+          cam: (cam && Number.isFinite(cam.zoom) && cam.zoom > 0) ? { ox: cam.ox, oy: cam.oy, zoom: cam.zoom } : null,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+
+    function restoreState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data && typeof data === 'object') {
+            if (data.unitKey && UNIT_CONFIG[data.unitKey]) {
+              unitKey = data.unitKey;
+              unitSelect.value = unitKey;
+            }
+            if (Number.isFinite(data.scaleFactor) && data.scaleFactor > 0) {
+              scaleFactor = data.scaleFactor;
+            }
+            if (data.cam && Number.isFinite(data.cam.zoom) && data.cam.zoom > 0) {
+              savedCamToRestore = data.cam;
+            }
+            if (data.loadedFileName) loadedFileName = data.loadedFileName;
+            if (Array.isArray(data.layers) && data.layers.length > 0) {
+              layers = data.layers.filter(l => l && l.name).map(l => ({ id: Number(l.id) || 1, name: String(l.name), visible: l.visible !== false }));
+              nextLayerId = Number(data.nextLayerId) || (layers.length + 1);
+              activeLayerId = Number(data.activeLayerId) || layers[0].id;
+            }
+            if (Array.isArray(data.pinnedRulers)) {
+              pinnedRulers = data.pinnedRulers.filter(r => Array.isArray(r.points) && r.points.length >= 2);
+              nextRulerId = Number(data.nextRulerId) || (pinnedRulers.length + 1);
+            }
+            if (Array.isArray(data.polygons) && data.polygons.length > 0) {
+              polygons = data.polygons.filter(p => Array.isArray(p.points) && p.points.length >= 3);
+              ensureValidLayerState();
+              nextPolyId = Number(data.nextPolyId) || (polygons.length + 1);
+              selectedPolyId = polygons.length > 0 ? polygons[polygons.length - 1].id : null;
+              if (savedCamToRestore) {
+                cam.ox = savedCamToRestore.ox;
+                cam.oy = savedCamToRestore.oy;
+                cam.zoom = savedCamToRestore.zoom;
+              } else {
+                fitDrawingToScreen();
+              }
+              showToast(`Restored ${polygons.length} saved area(s) from device storage`, 'info', 2500);
+            }
+          }
+        }
+      } catch {}
+      restoreCadFromIDB();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        persistState();
+        if (lines.length > 0) saveCadToIDB();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      persistState();
+      if (lines.length > 0) saveCadToIDB();
+    });
+
+    // --- One-Tap Curve / Arc Tracer (finds shortest connected CAD path between two points) ---
+    function traceCurvePath(startPt, endPt) {
+      if (lines.length === 0 || lines.length > 25000) return null;
+      // Quantize vertices to a tight tolerance relative to drawing zoom so touching arc segments connect cleanly
+      const totalSpan = Math.max(dist(startPt, endPt), 1);
+      const tol = Math.max(1e-3, totalSpan * 0.002);
+      const keyOf = (x, y) => `${Math.round(x / tol)},${Math.round(y / tol)}`;
+
+      const adj = new Map();
+      const coords = new Map();
+      const addEdge = (ax, ay, bx, by) => {
+        const ka = keyOf(ax, ay);
+        const kb = keyOf(bx, by);
+        if (ka === kb) return;
+        if (!coords.has(ka)) coords.set(ka, { x: ax, y: ay });
+        if (!coords.has(kb)) coords.set(kb, { x: bx, y: by });
+        if (!adj.has(ka)) adj.set(ka, []);
+        if (!adj.has(kb)) adj.set(kb, []);
+        const w = Math.hypot(bx - ax, by - ay);
+        adj.get(ka).push({ to: kb, w });
+        adj.get(kb).push({ to: ka, w });
+      };
+
+      for (const l of lines) addEdge(l.x1, l.y1, l.x2, l.y2);
+
+      // Find nearest graph nodes to startPt and endPt
+      const findNearestNode = (pt) => {
+        let bestK = null, bestD = totalSpan * 0.15;
+        for (const [k, c] of coords.entries()) {
+          const d = dist(pt, c);
+          if (d < bestD) { bestD = d; bestK = k; }
+        }
+        return bestK;
+      };
+
+      const startK = findNearestNode(startPt);
+      const endK = findNearestNode(endPt);
+      if (!startK || !endK || startK === endK) return null;
+
+      // Bounded Dijkstra (fast on mobile, stops if path would loop excessively far)
+      const maxCost = totalSpan * 2.5;
+      const distMap = new Map([[startK, 0]]);
+      const prevMap = new Map();
+      const visited = new Set();
+      const queue = [{ k: startK, d: 0 }];
+      let iters = 0;
+
+      while (queue.length > 0 && iters++ < 4000) {
+        queue.sort((a, b) => a.d - b.d);
+        const cur = queue.shift();
+        if (visited.has(cur.k)) continue;
+        visited.add(cur.k);
+        if (cur.k === endK) break;
+        if (cur.d > maxCost) break;
+        const neighbors = adj.get(cur.k) || [];
+        for (const n of neighbors) {
+          if (visited.has(n.to)) continue;
+          const nd = cur.d + n.w;
+          if (nd < (distMap.get(n.to) ?? Infinity) && nd <= maxCost) {
+            distMap.set(n.to, nd);
+            prevMap.set(n.to, cur.k);
+            queue.push({ k: n.to, d: nd });
+          }
+        }
+      }
+
+      if (!prevMap.has(endK)) return null;
+      const path = [];
+      let cur = endK;
+      while (cur && cur !== startK) {
+        path.push(coords.get(cur));
+        cur = prevMap.get(cur);
+      }
+      path.reverse();
+      return path.length >= 2 ? path : null;
+    }
+
+    // --- Two-Point Scale Calibrator ---
+    function startScaleCalibration() {
+      tool = 'calibrate';
+      calPoints = [];
+      activePoints = [];
+      startPoint = null;
+      updateUI();
+      requestDraw();
+      showToast('Tap the start & end of one known dimension on your drawing', 'info', 3400);
+    }
+
+    function openScaleModal(rawDist) {
+      calRawDist = rawDist;
+      const cfg = UNIT_CONFIG[unitKey];
+      scaleModalInfo.textContent = `Measured between points: ${rawDist.toFixed(2)} raw drawing units. Enter the real length in ${cfg.lenLabel}:`;
+      scaleInput.value = '';
+      scaleModal.classList.add('open');
+      setTimeout(() => scaleInput.focus(), 80);
+    }
+
+    function closeScaleModal() {
+      scaleModal.classList.remove('open');
+      calPoints = [];
+      if (tool === 'calibrate') tool = 'area';
+      updateUI();
+      requestDraw();
+    }
+
+    function applyScaleCalibration() {
+      const realVal = parseFloat(scaleInput.value);
+      if (!Number.isFinite(realVal) || realVal <= 0 || calRawDist <= 0) {
+        showToast('Enter a valid positive number (e.g. 9900)', 'error', 2800);
+        return;
+      }
+      const cfg = UNIT_CONFIG[unitKey];
+      // Convert real length back to raw unit factor
+      scaleFactor = (realVal / cfg.lenScale) / calRawDist;
+      persistState();
+      closeScaleModal();
+      showToast(`Scale calibrated (${scaleFactor.toFixed(4)}×)`, 'ok', 3000);
+    }
+
+    function resetScaleCalibration() {
+      scaleFactor = 1;
+      persistState();
+      closeScaleModal();
+      showToast('Scale reset to 1:1', 'info', 2500);
+    }
+
+    // --- Polygon Actions ---
+    function closeActivePolygon() {
+      if (activePoints.length < 3) return;
+      saveHistory();
+      const id = nextPolyId++;
+      const actLyr = getLayerById(activeLayerId);
+      if (actLyr) actLyr.visible = true;
+      polygons.push({
+        id,
+        name: 'Area ' + id,
+        layerId: activeLayerId,
+        points: activePoints.map(pt => ({ ...pt })),
+        colorIdx: (id - 1) % AREA_COLORS.length,
+      });
+      selectedPolyId = id;
+      activePoints = [];
+      persistState();
+      updateUI();
+      requestDraw();
+    }
+
+    // --- UI Sync ---
+    function renderAreasStrip() {
+      areasStrip.innerHTML = '';
+      if (polygons.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'areas-empty';
+        empty.textContent = 'No areas measured yet · Drag to pan, pinch to zoom, tap corners';
+        areasStrip.appendChild(empty);
+        return;
+      }
+
+      const visiblePolys = polygons.filter(isPolyVisible);
+      if (visiblePolys.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'areas-empty';
+        empty.textContent = 'All measured areas are on hidden layers · Tap Layers to turn them on';
+        areasStrip.appendChild(empty);
+        return;
+      }
+      for (const poly of visiblePolys) {
+        const chip = document.createElement('div');
+        const isDeduct = !!poly.deduct;
+        chip.className = 'area-chip' + (poly.id === selectedPolyId ? ' selected' : '') + (poly.locked ? ' locked' : '') + (isDeduct ? ' deduct' : '');
+        const label = document.createElement('span');
+        const crossed = isSelfIntersecting(poly.points);
+        label.textContent = `${crossed ? '⚠ ' : ''}${isDeduct ? '− ' : ''}${poly.name}: ${formatArea(polygonAreaWorld(poly.points))} · P ${formatLen(polygonPerimeterWorld(poly.points))}${crossed ? ' (crossed)' : ''}`;
+        chip.appendChild(label);
+
+        const signBtn = document.createElement('button');
+        signBtn.className = 'area-chip-sign' + (isDeduct ? ' is-deduct' : '');
+        signBtn.type = 'button';
+        signBtn.textContent = isDeduct ? '−' : '+';
+        signBtn.title = isDeduct ? `Switch ${poly.name} to + Add` : `Switch ${poly.name} to − Deduct (subtract from total)`;
+        signBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          saveHistory();
+          poly.deduct = !poly.deduct;
+          persistState();
+          updateUI();
+          requestDraw();
+          showToast(poly.deduct ? `${poly.name} set to − Deduct (subtracted)` : `${poly.name} set to + Add`, 'info', 1800);
+        });
+        chip.appendChild(signBtn);
+
+        const lockBtn = document.createElement('button');
+        lockBtn.className = 'area-chip-lock' + (poly.locked ? ' is-locked' : '');
+        lockBtn.type = 'button';
+        lockBtn.textContent = poly.locked ? '🔒' : '🔓';
+        lockBtn.title = poly.locked ? 'Unlock ' + poly.name : 'Lock ' + poly.name;
+        lockBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          saveHistory();
+          poly.locked = !poly.locked;
+          persistState();
+          updateUI();
+          requestDraw();
+          showToast(poly.locked ? `Locked ${poly.name}` : `Unlocked ${poly.name}`, 'info', 1600);
+        });
+        chip.appendChild(lockBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'area-chip-del';
+        delBtn.type = 'button';
+        delBtn.textContent = '×';
+        delBtn.title = 'Delete ' + poly.name;
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          saveHistory();
+          polygons = polygons.filter(p => p.id !== poly.id);
+          if (selectedPolyId === poly.id) selectedPolyId = null;
+          persistState();
+          updateUI();
+          requestDraw();
+        });
+        chip.appendChild(delBtn);
+
+        chip.addEventListener('click', () => {
+          selectedPolyId = selectedPolyId === poly.id ? null : poly.id;
+          updateUI();
+          requestDraw();
+        });
+        areasStrip.appendChild(chip);
+      }
+    }
+
+    function updateUI() {
+      areaToolBtn.classList.toggle('area-active', tool === 'area');
+      lineToolBtn.classList.toggle('active', tool === 'line');
+      panToolBtn.classList.toggle('pan-active', tool === 'pan');
+      snapBtn.classList.toggle('active', snapEnabled);
+      labelsBtn.classList.toggle('active', showLabels);
+      labelsBtn.textContent = showLabels ? 'Text: On' : 'Text: Off';
+      curveBtn.classList.toggle('active', curveTraceMode);
+      curveBtn.textContent = curveTraceMode ? 'Curve: On' : 'Curve: Off';
+      const isCal = Math.abs(scaleFactor - 1) > 1e-4;
+      scaleBtn.classList.toggle('scale-calibrated', isCal);
+      scaleBtn.textContent = isCal ? `Scale ${scaleFactor.toFixed(2)}×` : 'Scale';
+      canvas.classList.toggle('pan-cursor', tool === 'pan');
+
+      const hasWork = lines.length > 0 || polygons.length > 0 || activePoints.length > 0 || !!startPoint;
+      undoBtn.disabled = history.length === 0 && activePoints.length === 0 && !startPoint && !rectStart;
+      if (redoBtn) redoBtn.disabled = redoHistory.length === 0;
+      if (rectToolBtn) rectToolBtn.classList.toggle('active', tool === 'rect');
+      if (rulerToolBtn) rulerToolBtn.classList.toggle('active', tool === 'ruler');
+      clearBtn.disabled = !hasWork;
+      exportBtn.disabled = polygons.length === 0;
+
+      lineCountEl.textContent = String(lines.length);
+      ensureValidLayerState();
+      const visPolys = polygons.filter(isPolyVisible);
+      const hasDeduct = visPolys.some(p => p.deduct);
+      const netWorldArea = visPolys.reduce((acc, p) => acc + (p.deduct ? -1 : 1) * polygonAreaWorld(p.points), 0);
+      totalAreaEl.textContent = (hasDeduct ? 'Net ' : '') + formatArea(netWorldArea);
+      if (layersBtn) {
+        const actLyr = getLayerById(activeLayerId);
+        const hiddenCount = layers.filter(l => l.visible === false).length;
+        layersBtn.textContent = hiddenCount > 0 ? `Layers (${layers.length - hiddenCount}/${layers.length})` : `Layers: ${actLyr.name}`;
+      }
+      fileNameLabel.textContent = loadedFileName ? `· ${loadedFileName}` : '';
+
+      closeShapeBtn.classList.toggle('visible', tool === 'area' && activePoints.length >= 3);
+      if (rulerActionBar) {
+        rulerActionBar.classList.toggle('visible', tool === 'ruler' && rulerPoints.length >= 2);
+      }
+      if (pinRulerBtn) {
+        const lyr = getLayerById(activeLayerId);
+        pinRulerBtn.textContent = `📌 Pin to ${lyr.name}`;
+      }
+      snapModeLabel.textContent = !snapEnabled ? 'Off' : (snapType === 'endpoint' ? 'Corner' : (snapType === 'intersection' ? 'Intersect' : (snapType === 'line' ? 'CAD Line' : (snapType === 'ortho' ? 'Ortho' : (snapType === 'edge' ? 'Curve/Edge' : 'Grid')))));
+
+      if (cursorWorld) {
+        coordXEl.textContent = cursorWorld.x.toFixed(2);
+        coordYEl.textContent = cursorWorld.y.toFixed(2);
+      }
+
+      if (tool === 'calibrate') {
+        hintPill.textContent = calPoints.length === 0 ? 'Tap start of known dimension' : 'Tap end of known dimension';
+        segLengthEl.textContent = (calPoints[0] && cursorWorld) ? formatLen(dist(calPoints[0], cursorWorld)) : '—';
+      } else if (tool === 'ruler') {
+        if (rulerPoints.length === 0) {
+          hintPill.textContent = 'Tap points to measure chain · Pin saves to active layer';
+          segLengthEl.textContent = '—';
+        } else if (rulerPoints.length === 1) {
+          const liveD = cursorWorld ? dist(rulerPoints[0], cursorWorld) : 0;
+          const ang = cursorWorld ? ` · ${rulerAngleSlopeText(rulerPoints[0], cursorWorld)}` : '';
+          hintPill.textContent = cursorWorld ? `Live: ${formatLen(liveD)}${ang} · Tap next point` : 'Tap POINT 2 to measure';
+          segLengthEl.textContent = cursorWorld ? formatLen(liveD) : '—';
+        } else {
+          const total = chainTotalLength(rulerPoints);
+          const prev = rulerPoints[rulerPoints.length - 2];
+          const last = rulerPoints[rulerPoints.length - 1];
+          const lastD = dist(prev, last);
+          const segCount = rulerPoints.length - 1;
+          const angTxt = rulerAngleSlopeText(prev, last);
+          hintPill.textContent = segCount === 1
+            ? `Tape: ${formatLen(total)} · ${angTxt} · Tap to continue chain`
+            : `Chain (${segCount}): Total ${formatLen(total)} · Last ${formatLen(lastD)} · ${angTxt}`;
+          segLengthEl.textContent = formatLen(total);
+        }
+      } else if (tool === 'rect') {
+        hintPill.textContent = rectStart ? 'Tap OPPOSITE corner to complete rectangle' : 'Tap CORNER 1 of rectangle';
+        if (rectStart && cursorWorld) {
+          segLengthEl.textContent = `${formatLen(Math.abs(cursorWorld.x - rectStart.x))} × ${formatLen(Math.abs(cursorWorld.y - rectStart.y))}`;
+        } else {
+          segLengthEl.textContent = '—';
+        }
+      } else if (tool === 'pan') {
+        hintPill.textContent = 'Drag to pan · Pinch to zoom · Tap ⊞ to fit';
+        segLengthEl.textContent = '—';
+      } else if (tool === 'area') {
+        if (activePoints.length === 0) {
+          hintPill.textContent = 'Tap to add · Drag any dot to adjust · Drag + to hug curves';
+          segLengthEl.textContent = '—';
+        } else if (activePoints.length < 3) {
+          hintPill.textContent = `Tap next corner (${activePoints.length} set) · Drag to move`;
+          const last = activePoints[activePoints.length - 1];
+          segLengthEl.textContent = cursorWorld ? formatLen(dist(last, cursorWorld)) : '—';
+        } else {
+          const previewPts = cursorWorld ? [...activePoints, cursorWorld] : activePoints;
+          hintPill.textContent = 'Tap green dot or Close button to calculate';
+          segLengthEl.textContent = formatArea(polygonAreaWorld(previewPts));
+        }
+      } else {
+        hintPill.textContent = startPoint ? 'Tap endpoint · Drag to pan · Esc to stop' : 'Tap to start line · Drag to pan';
+        segLengthEl.textContent = (startPoint && cursorWorld) ? formatLen(dist(startPoint, cursorWorld)) : '—';
+      }
+
+      renderAreasStrip();
+    }
+
+    // --- Canvas Resize ---
+    function resizeCanvas() {
+      const rect = canvasWrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const firstRun = viewWidth === 0;
+      viewWidth = Math.max(1, Math.floor(rect.width));
+      viewHeight = Math.max(1, Math.floor(rect.height));
+
+      canvas.width = Math.floor(viewWidth * dpr);
+      canvas.height = Math.floor(viewHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (firstRun) fitDrawingToScreen();
+      else requestDraw();
+    }
+
+    // --- Crisp Fast Rendering ---
+    function drawGrid() {
+      const step = getGridStep();
+      const tl = screenToWorld(0, 0);
+      const br = screenToWorld(viewWidth, viewHeight);
+      const startX = Math.floor(tl.x / step) * step;
+      const endX = Math.ceil(br.x / step) * step;
+      const startY = Math.floor(br.y / step) * step;
+      const endY = Math.ceil(tl.y / step) * step;
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += step) {
+        const sx = cam.ox + x * cam.zoom;
+        ctx.moveTo(sx, 0); ctx.lineTo(sx, viewHeight);
+      }
+      for (let y = startY; y <= endY; y += step) {
+        const sy = cam.oy - y * cam.zoom;
+        ctx.moveTo(0, sy); ctx.lineTo(viewWidth, sy);
+      }
+      ctx.stroke();
+
+      // Subtle origin axes
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 1;
+      if (cam.ox >= 0 && cam.ox <= viewWidth) {
+        ctx.beginPath(); ctx.moveTo(cam.ox, 0); ctx.lineTo(cam.ox, viewHeight); ctx.stroke();
+      }
+      if (cam.oy >= 0 && cam.oy <= viewHeight) {
+        ctx.beginPath(); ctx.moveTo(0, cam.oy); ctx.lineTo(viewWidth, cam.oy); ctx.stroke();
+      }
+    }
+
+    function drawLines() {
+      const z = cam.zoom, ox = cam.ox, oy = cam.oy;
+      const lw = lines.length > 5000 ? 0.9 : (lines.length > 1000 ? 1.1 : 1.5);
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+
+      // Batch by color bucket + viewport cull for silky-smooth mobile panning
+      for (const [color, bucket] of colorBuckets.entries()) {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i < bucket.length; i++) {
+          const l = bucket[i];
+          const ax = ox + l.x1 * z;
+          const ay = oy - l.y1 * z;
+          const bx = ox + l.x2 * z;
+          const by = oy - l.y2 * z;
+          if ((ax < -20 && bx < -20) || (ax > viewWidth + 20 && bx > viewWidth + 20) ||
+              (ay < -20 && by < -20) || (ay > viewHeight + 20 && by > viewHeight + 20)) continue;
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawCadTexts() {
+      if (!showLabels || cadTexts.length === 0) return;
+      const z = cam.zoom, ox = cam.ox, oy = cam.oy;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      for (let i = 0; i < cadTexts.length; i++) {
+        const t = cadTexts[i];
+        const sx = ox + t.x * z;
+        const sy = oy - t.y * z;
+        if (sx < -120 || sx > viewWidth + 120 || sy < -40 || sy > viewHeight + 40) continue;
+        const pxSize = t.height * z;
+        if (pxSize < 6) continue; // skip microscopic text when zoomed way out
+        const clamped = Math.min(20, pxSize);
+        ctx.save();
+        ctx.translate(sx, sy);
+        if (t.rotation) ctx.rotate(-t.rotation);
+        ctx.font = `500 ${clamped.toFixed(1)}px Inter, system-ui, sans-serif`;
+        ctx.fillStyle = t.color || '#cbd5e1';
+        ctx.fillText(t.text, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function drawPolygons() {
+      for (const poly of polygons) {
+        if (poly.points.length < 3 || !isPolyVisible(poly)) continue;
+        const isDeduct = !!poly.deduct;
+        const palette = isDeduct
+          ? { fill: 'rgba(239, 68, 68, 0.22)', stroke: '#f87171' }
+          : AREA_COLORS[poly.colorIdx];
+        const isSel = poly.id === selectedPolyId;
+
+        ctx.save();
+        ctx.beginPath();
+        const p0 = worldToScreen(poly.points[0].x, poly.points[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < poly.points.length; i++) {
+          const pi = worldToScreen(poly.points[i].x, poly.points[i].y);
+          ctx.lineTo(pi.x, pi.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = palette.fill;
+        ctx.fill();
+        ctx.strokeStyle = palette.stroke;
+        ctx.lineWidth = isSel ? 3 : 2;
+        if (isDeduct) ctx.setLineDash([7, 4]);
+        ctx.stroke();
+        if (isDeduct) ctx.setLineDash([]);
+
+        // Draggable corner handles
+        for (const pt of poly.points) {
+          const sp = worldToScreen(pt.x, pt.y);
+          if (isSel) {
+            ctx.fillStyle = '#0b1120';
+            ctx.strokeStyle = palette.stroke;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = palette.stroke;
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Exact edge length pills & '+' midpoint handles on selected polygon
+        if (isSel) {
+          for (let i = 0; i < poly.points.length; i++) {
+            const a = poly.points[i];
+            const b = poly.points[(i + 1) % poly.points.length];
+            const sa = worldToScreen(a.x, a.y);
+            const sb = worldToScreen(b.x, b.y);
+            if (Math.hypot(sb.x - sa.x, sb.y - sa.y) < 42) continue;
+            const mx = (sa.x + sb.x) / 2;
+            const my = (sa.y + sb.y) / 2;
+            // Show edge length slightly offset from the '+' button when not actively dragging this edge
+            if (!dragVertex || dragVertex.polyId !== poly.id) {
+              const lenTxt = formatLen(dist(a, b));
+              ctx.save();
+              ctx.font = '600 10px Inter, system-ui, sans-serif';
+              const ltw = ctx.measureText(lenTxt).width;
+              ctx.fillStyle = 'rgba(11, 17, 32, 0.88)';
+              ctx.fillRect(mx - ltw / 2 - 4, my - 24, ltw + 8, 14);
+              ctx.fillStyle = palette.stroke;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lenTxt, mx, my - 17);
+              ctx.restore();
+            }
+            ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
+            ctx.strokeStyle = palette.stroke;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = palette.stroke;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(mx - 3.5, my); ctx.lineTo(mx + 3.5, my);
+            ctx.moveTo(mx, my - 3.5); ctx.lineTo(mx, my + 3.5);
+            ctx.stroke();
+          }
+        }
+
+        const c = polygonCentroid(poly.points);
+        const cs = worldToScreen(c.x, c.y);
+        const crossed = isSelfIntersecting(poly.points);
+        const label = `${crossed ? '⚠ ' : ''}${isDeduct ? '− ' : ''}${poly.name}: ${formatArea(polygonAreaWorld(poly.points))}`;
+        ctx.font = '600 12px Inter, system-ui, sans-serif';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
+        ctx.fillRect(cs.x - tw / 2 - 7, cs.y - 11, tw + 14, 22);
+        ctx.strokeStyle = palette.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cs.x - tw / 2 - 7, cs.y - 11, tw + 14, 22);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cs.x, cs.y);
+        ctx.restore();
+      }
+    }
+
+    function drawEdgeLengthPill(a, b, color = '#34d399') {
+      const sa = worldToScreen(a.x, a.y);
+      const sb = worldToScreen(b.x, b.y);
+      if (Math.hypot(sb.x - sa.x, sb.y - sa.y) < 34) return;
+      const mx = (sa.x + sb.x) / 2;
+      const my = (sa.y + sb.y) / 2;
+      const txt = formatLen(dist(a, b));
+      ctx.save();
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(txt).width;
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
+      ctx.fillRect(mx - tw / 2 - 5, my - 9, tw + 10, 18);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx - tw / 2 - 5, my - 9, tw + 10, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, mx, my);
+      ctx.restore();
+    }
+
+    function drawPreview() {
+      // Highlight the exact straight CAD line being followed
+      if (guidedLine) {
+        const ga = worldToScreen(guidedLine.x1, guidedLine.y1);
+        const gb = worldToScreen(guidedLine.x2, guidedLine.y2);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ga.x, ga.y); ctx.lineTo(gb.x, gb.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dashed 0°/90° ortho alignment guide
+      if (orthoGuide) {
+        const oa = worldToScreen(orthoGuide.x1, orthoGuide.y1);
+        const ob = worldToScreen(orthoGuide.x2, orthoGuide.y2);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(oa.x, oa.y); ctx.lineTo(ob.x, ob.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Live side-length pills while dragging a vertex on a closed polygon
+      if (dragVertex && dragVertex.kind === 'poly') {
+        const poly = polygons.find(p => p.id === dragVertex.polyId);
+        if (poly && poly.points.length >= 2) {
+          const n = poly.points.length;
+          const prev = poly.points[(dragVertex.idx - 1 + n) % n];
+          const curr = poly.points[dragVertex.idx];
+          const next = poly.points[(dragVertex.idx + 1) % n];
+          drawEdgeLengthPill(prev, curr, '#38bdf8');
+          drawEdgeLengthPill(curr, next, '#38bdf8');
+        }
+      }
+
+      if (tool === 'area' && activePoints.length > 0) {
+        ctx.save();
+        ctx.beginPath();
+        const a0 = worldToScreen(activePoints[0].x, activePoints[0].y);
+        ctx.moveTo(a0.x, a0.y);
+        for (let i = 1; i < activePoints.length; i++) {
+          const ai = worldToScreen(activePoints[i].x, activePoints[i].y);
+          ctx.lineTo(ai.x, ai.y);
+        }
+        if (cursorWorld) {
+          const cs = worldToScreen(cursorWorld.x, cursorWorld.y);
+          ctx.lineTo(cs.x, cs.y);
+        }
+        if (activePoints.length >= 2) {
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+          ctx.fill();
+        }
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        activePoints.forEach((pt, idx) => {
+          const sp = worldToScreen(pt.x, pt.y);
+          ctx.fillStyle = idx === 0 ? '#34d399' : '#f8fafc';
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, idx === 0 ? 8.5 : 6.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0b1120';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          if (idx === 0 && activePoints.length >= 3) {
+            ctx.strokeStyle = '#ecfdf5';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 13, 0, Math.PI * 2); ctx.stroke();
+          }
+        });
+      }
+
+      if (tool === 'calibrate' && calPoints.length > 0) {
+        const a = worldToScreen(calPoints[0].x, calPoints[0].y);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, Math.PI * 2); ctx.fill();
+        const target = calPoints[1] || cursorWorld;
+        if (target) {
+          const b = worldToScreen(target.x, target.y);
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          ctx.restore();
+          drawEdgeLengthPill(calPoints[0], target, '#fbbf24');
+        }
+      }
+
+      if (tool === 'line' && startPoint && cursorWorld) {
+        const a = worldToScreen(startPoint.x, startPoint.y);
+        const b = worldToScreen(cursorWorld.x, cursorWorld.y);
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      if (cursorWorld && tool !== 'pan') {
+        const cs = worldToScreen(cursorWorld.x, cursorWorld.y);
+        if (snapType === 'endpoint') {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(cs.x - 7, cs.y - 7, 14, 14);
+        } else if (snapType === 'intersection') {
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(cs.x - 8, cs.y - 8); ctx.lineTo(cs.x + 8, cs.y + 8);
+          ctx.moveTo(cs.x + 8, cs.y - 8); ctx.lineTo(cs.x - 8, cs.y + 8);
+          ctx.stroke();
+        } else if (snapType === 'edge') {
+          ctx.save();
+          ctx.translate(cs.x, cs.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(-5.5, -5.5, 11, 11);
+          ctx.restore();
+        } else if (snapType === 'line') {
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(cs.x, cs.y, 7, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.strokeStyle = snapType === 'ortho' ? '#fbbf24' : (tool === 'area' ? '#34d399' : '#38bdf8');
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(cs.x, cs.y, 5.5, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // Precision crosshair ticks (helps line up accurately under finger/cursor)
+        if (dragVertex) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cs.x - 18, cs.y); ctx.lineTo(cs.x - 8, cs.y);
+          ctx.moveTo(cs.x + 8, cs.y); ctx.lineTo(cs.x + 18, cs.y);
+          ctx.moveTo(cs.x, cs.y - 18); ctx.lineTo(cs.x, cs.y - 8);
+          ctx.moveTo(cs.x, cs.y + 8); ctx.lineTo(cs.x, cs.y + 18);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawRectPreview() {
+      if (tool !== 'rect' || !rectStart || !cursorWorld) return;
+      const a = worldToScreen(rectStart.x, rectStart.y);
+      const b = worldToScreen(cursorWorld.x, cursorWorld.y);
+      const rx = Math.min(a.x, b.x);
+      const ry = Math.min(a.y, b.y);
+      const rw = Math.abs(b.x - a.x);
+      const rh = Math.abs(b.y - a.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRulerPill(x, y, text, borderColor = '#fbbf24', textColor = '#fde68a') {
+      ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(text).width + 12;
+      ctx.fillStyle = 'rgba(11, 17, 32, 0.94)';
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(x - tw / 2, y - 9, tw, 18);
+      ctx.strokeRect(x - tw / 2, y - 9, tw, 18);
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+    }
+
+    function drawRulerRun(pts, isPinned) {
+      if (!pts || pts.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = isPinned ? '#f59e0b' : '#fbbf24';
+      ctx.lineWidth = isPinned ? 2.2 : 2.5;
+      ctx.setLineDash(isPinned ? [] : [7, 4]);
+      ctx.beginPath();
+      const s0 = worldToScreen(pts[0].x, pts[0].y);
+      ctx.moveTo(s0.x, s0.y);
+      for (let i = 1; i < pts.length; i++) {
+        const si = worldToScreen(pts[i].x, pts[i].y);
+        ctx.lineTo(si.x, si.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 1; i < pts.length; i++) {
+        const sa = worldToScreen(pts[i - 1].x, pts[i - 1].y);
+        const sb = worldToScreen(pts[i].x, pts[i].y);
+        const mx = (sa.x + sb.x) / 2;
+        const my = (sa.y + sb.y) / 2;
+        const dWorld = dist(pts[i - 1], pts[i]);
+        const mText = unitKey === 'mm' ? ` (${(dWorld * scaleFactor / 1000).toFixed(2)}m)` : '';
+        const angPart = pts.length === 2 ? ` · ${rulerAngleSlopeText(pts[i - 1], pts[i])}` : '';
+        drawRulerPill(mx, my - 13, `${isPinned ? '📌 ' : ''}${formatLen(dWorld)}${mText}${angPart}`, isPinned ? '#f59e0b' : '#fbbf24', isPinned ? '#fef3c7' : '#fde68a');
+      }
+
+      if (pts.length > 2) {
+        const last = worldToScreen(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        const total = chainTotalLength(pts);
+        const lastAng = rulerAngleSlopeText(pts[pts.length - 2], pts[pts.length - 1]);
+        drawRulerPill(last.x, last.y - 26, `Total: ${formatLen(total)} · ${lastAng}`, '#34d399', '#d1fae5');
+      }
+
+      ctx.fillStyle = isPinned ? '#f59e0b' : '#fbbf24';
+      for (const p of pts) {
+        const sp = worldToScreen(p.x, p.y);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, isPinned ? 3.8 : 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawRulerPreview() {
+      // 1. Always render pinned ruler dimensions belonging to VISIBLE layers
+      for (const r of pinnedRulers) {
+        const lyr = getLayerById(r.layerId);
+        if (lyr && lyr.visible === false) continue;
+        drawRulerRun(r.points, true);
+      }
+
+      // 2. Active temporary ruler chain while Ruler tool is selected
+      if (tool !== 'ruler' || rulerPoints.length === 0) return;
+      if (rulerPoints.length >= 2) {
+        drawRulerRun(rulerPoints, false);
+      } else {
+        const sp0 = worldToScreen(rulerPoints[0].x, rulerPoints[0].y);
+        ctx.save();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(sp0.x, sp0.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Live elastic preview from last chain point to cursor
+      if (cursorWorld) {
+        const prevPt = rulerPoints[rulerPoints.length - 1];
+        const sa = worldToScreen(prevPt.x, prevPt.y);
+        const sb = worldToScreen(cursorWorld.x, cursorWorld.y);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sa.x, sa.y);
+        ctx.lineTo(sb.x, sb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const dLive = dist(prevPt, cursorWorld);
+        if (dLive > 1e-6) {
+          drawRulerPill((sa.x + sb.x) / 2, (sa.y + sb.y) / 2 + 16, `${formatLen(dLive)} · ${rulerAngleSlopeText(prevPt, cursorWorld)}`, 'rgba(251,191,36,0.75)', '#fde68a');
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawLoupe() {
+      if (inLoupe || !loupeState || !cursorWorld) return;
+      const radius = 58;
+      const lx = Math.max(radius + 10, Math.min(viewWidth - radius - 10, loupeState.sx));
+      const ly = loupeState.sy - radius - 34 < 10
+        ? Math.min(viewHeight - radius - 10, loupeState.sy + radius + 34)
+        : loupeState.sy - radius - 34;
+      const mag = 2.6;
+      const snapSp = worldToScreen(cursorWorld.x, cursorWorld.y);
+
+      inLoupe = true;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#090f1d';
+      ctx.fill();
+      ctx.clip();
+
+      ctx.translate(lx, ly);
+      ctx.scale(mag, mag);
+      ctx.translate(-snapSp.x, -snapSp.y);
+      drawGrid();
+      drawPolygons();
+      drawLines();
+      drawCadTexts();
+      ctx.restore();
+
+      // Crosshair & snap dot in center of loupe
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(lx - 18, ly); ctx.lineTo(lx - 5, ly);
+      ctx.moveTo(lx + 5, ly); ctx.lineTo(lx + 18, ly);
+      ctx.moveTo(lx, ly - 18); ctx.lineTo(lx, ly - 5);
+      ctx.moveTo(lx, ly + 5); ctx.lineTo(lx, ly + 18);
+      ctx.stroke();
+
+      const snapColor = snapType === 'intersection' ? '#e879f9' : (snapType === 'endpoint' ? '#22d3ee' : (snapType === 'ortho' ? '#fbbf24' : '#34d399'));
+      ctx.strokeStyle = snapColor;
+      ctx.lineWidth = 2;
+      if (snapType === 'intersection') {
+        ctx.beginPath();
+        ctx.moveTo(lx - 5, ly - 5); ctx.lineTo(lx + 5, ly + 5);
+        ctx.moveTo(lx + 5, ly - 5); ctx.lineTo(lx - 5, ly + 5);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Outer glass ring
+      ctx.beginPath();
+      ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Tiny snap mode pill at bottom of loupe
+      const tag = snapEnabled ? (snapType === 'intersection' ? 'Intersect' : (snapType === 'endpoint' ? 'Corner' : (snapType === 'ortho' ? 'Ortho' : 'CAD'))) : 'Free';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(lx - 26, ly + radius - 17, 52, 14);
+      ctx.fillStyle = snapColor;
+      ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, lx, ly + radius - 10);
+      ctx.restore();
+      inLoupe = false;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, viewWidth, viewHeight);
+      drawGrid();
+      drawPolygons();
+      drawLines();
+      drawCadTexts();
+      drawPreview();
+      drawRectPreview();
+      drawRulerPreview();
+      drawLoupe();
+    }
+
+    // --- Zoom Helper ---
+    function zoomAt(factor, screenX, screenY) {
+      const before = screenToWorld(screenX, screenY);
+      cam.zoom = clampZoom(cam.zoom * factor);
+      const after = worldToScreen(before.x, before.y);
+      cam.ox += screenX - after.x;
+      cam.oy += screenY - after.y;
+      requestDraw();
+    }
+
+    // --- Place Point Action (only fires on crisp TAP, never on drag!) ---
+    function placePointAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const wp = getSnappedWorld(sx, sy, getActiveAnchor(null));
+      cursorWorld = wp;
+
+      if (tool === 'calibrate') {
+        calPoints.push(wp);
+        if (calPoints.length === 2) {
+          const d = dist(calPoints[0], calPoints[1]);
+          if (d < 1e-6) {
+            calPoints.pop();
+            showToast('Pick two different points', 'error', 2200);
+          } else {
+            openScaleModal(d);
+          }
+        }
+        updateUI();
+        requestDraw();
+        return;
+      }
+
+      if (tool === 'area') {
+        if (activePoints.length >= 3) {
+          const sp0 = worldToScreen(activePoints[0].x, activePoints[0].y);
+          if (Math.hypot(sx - sp0.x, sy - sp0.y) <= 24) {
+            closeActivePolygon();
+            return;
+          }
+        }
+        const last = activePoints[activePoints.length - 1];
+        if (!last || dist(last, wp) > 1e-6) {
+          if (curveTraceMode && last && lines.length > 0) {
+            const path = traceCurvePath(last, wp);
+            if (path && path.length >= 2) {
+              for (const pt of path) activePoints.push(pt);
+              showToast(`Auto-traced curve (${path.length} points)`, 'ok', 2200);
+            } else {
+              activePoints.push(wp);
+              showToast('No connected curve found — added straight segment', 'info', 2200);
+            }
+          } else {
+            activePoints.push(wp);
+          }
+        }
+      } else if (tool === 'ruler') {
+        rulerPoints.push({ x: wp.x, y: wp.y });
+        if (rulerPoints.length >= 2) {
+          const total = chainTotalLength(rulerPoints);
+          const prev = rulerPoints[rulerPoints.length - 2];
+          const last = rulerPoints[rulerPoints.length - 1];
+          const ang = rulerAngleSlopeText(prev, last);
+          showToast(
+            rulerPoints.length === 2
+              ? `Tape: ${formatLen(total)} · ${ang}`
+              : `Chain (${rulerPoints.length - 1}): ${formatLen(total)} · ${ang}`,
+            'ok',
+            2400
+          );
+        }
+        updateUI();
+        requestDraw();
+        return;
+      } else if (tool === 'rect') {
+        if (!rectStart) {
+          rectStart = { x: wp.x, y: wp.y };
+        } else {
+          const x1 = rectStart.x, y1 = rectStart.y;
+          const x2 = wp.x, y2 = wp.y;
+          if (Math.abs(x2 - x1) < 1e-6 || Math.abs(y2 - y1) < 1e-6) {
+            showToast('Pick two opposite corners with non-zero width & height', 'error', 2200);
+          } else {
+            saveHistory();
+            const id = nextPolyId++;
+            const pts = [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
+            const actLyr = getLayerById(activeLayerId);
+            if (actLyr) actLyr.visible = true;
+            polygons.push({ id, name: `Area ${id}`, layerId: activeLayerId, points: pts, colorIdx: (id - 1) % AREA_COLORS.length, locked: false });
+            selectedPolyId = id;
+            rectStart = null;
+            persistState();
+            showToast(`Added ${formatArea(polygonAreaWorld(pts))}`, 'ok', 2200);
+          }
+        }
+        updateUI();
+        requestDraw();
+        return;
+      } else if (tool === 'line') {
+        if (!startPoint) {
+          startPoint = wp;
+        } else if (dist(startPoint, wp) > 1e-6) {
+          saveHistory();
+          lines.push({ x1: startPoint.x, y1: startPoint.y, x2: wp.x, y2: wp.y, color: '#38bdf8', userDrawn: true });
+          rebuildColorBuckets();
+          startPoint = wp;
+        }
+      }
+      updateUI();
+      requestDraw();
+    }
+
+    // --- One-Tap Export Summary ---
+    function polygonAreaM2(poly) {
+      const a = polygonAreaWorld(poly.points) * scaleFactor * scaleFactor;
+      if (unitKey === 'mm') return a * 1e-6;
+      if (unitKey === 'cm') return a * 1e-4;
+      if (unitKey === 'ft') return a * 0.09290304;
+      if (unitKey === 'in') return a * 0.00064516;
+      return a; // m
+    }
+
+    function polygonSign(poly) {
+      return poly && poly.deduct ? -1 : 1;
+    }
+
+    function polygonVolumeM3(poly) {
+      const tMm = parseFloat(poly.thicknessMm) || 0;
+      if (tMm <= 0) return 0;
+      return polygonAreaM2(poly) * (tMm / 1000);
+    }
+
+    function buildExportSummaryText() {
+      const cfg = UNIT_CONFIG[unitKey];
+      const dateStr = new Date().toLocaleString();
+      const hasDeduct = polygons.some(p => p.deduct);
+      const totalArea = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonAreaWorld(p.points), 0);
+      const totalPerim = polygons.reduce((acc, p) => acc + polygonPerimeterWorld(p.points), 0);
+      const linesOut = [
+        `MeasurePro Area Summary`,
+        `File: ${loadedFileName || 'Untitled'}`,
+        `Date: ${dateStr}`,
+        `Units: ${cfg.lenLabel} / ${cfg.areaLabel}`,
+        ``,
+      ];
+      polygons.forEach((p, idx) => {
+        const sgn = polygonSign(p);
+        const sPrefix = sgn < 0 ? '−' : '';
+        const typeTag = sgn < 0 ? ' [DEDUCT]' : '';
+        const a = polygonAreaWorld(p.points);
+        const per = polygonPerimeterWorld(p.points);
+        const warn = isSelfIntersecting(p.points) ? ' [WARNING: crossed edges]' : '';
+        const extraM2 = (unitKey === 'mm') ? ` (${sPrefix}${(a * scaleFactor * scaleFactor * 1e-6).toFixed(3)} m²)` : '';
+        const vol = polygonVolumeM3(p); const volNote = vol > 0 ? ` | Thick: ${p.thicknessMm} mm | Vol: ${sPrefix}${vol.toFixed(3)} m³` : '';
+        const lyrName = getLayerById(p.layerId).name;
+        linesOut.push(`${idx + 1}. [${lyrName}] ${p.name}${typeTag}: ${sPrefix}${formatArea(a)}${extraM2} | Perimeter: ${formatLen(per)} | Corners: ${p.points.length}${volNote}${warn}`);
+      });
+      linesOut.push(``);
+      const totalM2 = (unitKey === 'mm') ? ` (${(totalArea * scaleFactor * scaleFactor * 1e-6).toFixed(3)} m²)` : '';
+      linesOut.push(`${hasDeduct ? 'Net Area' : 'Total Area'}: ${formatArea(totalArea)}${totalM2}`);
+      linesOut.push(`Total Perimeter: ${formatLen(totalPerim)}`);
+      const hasAnyVol = polygons.some(p => polygonVolumeM3(p) > 0);
+      const totalVol = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonVolumeM3(p), 0);
+      if (hasAnyVol) linesOut.push(`${hasDeduct ? 'Net Concrete Volume' : 'Total Concrete Volume'}: ${totalVol.toFixed(3)} m³`);
+      if (pinnedRulers.length > 0) {
+        linesOut.push('');
+        linesOut.push('Pinned Ruler Dimensions:');
+        pinnedRulers.forEach((r, idx) => {
+          const lyrName = getLayerById(r.layerId).name;
+          const total = chainTotalLength(r.points);
+          const ang = r.points.length === 2 ? ` · ${rulerAngleSlopeText(r.points[0], r.points[1])}` : ` (${r.points.length - 1} segs)`;
+          linesOut.push(`R${idx + 1}. [${lyrName}] ${formatLen(total)}${ang}`);
+        });
+      }
+      return linesOut.join('\n');
+    }
+
+    function buildExportCSV() {
+      const cfg = UNIT_CONFIG[unitKey];
+      const hasDeduct = polygons.some(p => p.deduct);
+      const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      const header = ['Layer', 'Name', 'Type', `Area (${cfg.areaLabel})`, 'Area (m2)', `Perimeter (${cfg.lenLabel})`, 'Corners', 'Thickness (mm)', 'Volume (m3)', 'Warning'];
+      const rows = [header.map(esc).join(',')];
+      for (const p of polygons) {
+        const sgn = polygonSign(p);
+        const a = sgn * polygonAreaWorld(p.points);
+        const areaVal = (a * scaleFactor * scaleFactor * cfg.areaScale).toFixed(unitKey === 'mm' ? 1 : 3);
+        const areaM2 = (sgn * polygonAreaM2(p)).toFixed(4);
+        const perVal = (polygonPerimeterWorld(p.points) * scaleFactor * cfg.lenScale).toFixed(2);
+        const warn = isSelfIntersecting(p.points) ? 'Crossed edges' : '';
+        const tMm = parseFloat(p.thicknessMm) > 0 ? String(p.thicknessMm) : '';
+        const vRaw = polygonVolumeM3(p);
+        const volM3 = vRaw > 0 ? (sgn * vRaw).toFixed(4) : '';
+        rows.push([getLayerById(p.layerId).name, p.name, sgn < 0 ? 'Deduct' : 'Add', areaVal, areaM2, perVal, p.points.length, tMm, volM3, warn].map(esc).join(','));
+      }
+      const totA = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonAreaWorld(p.points), 0);
+      const totP = polygons.reduce((acc, p) => acc + polygonPerimeterWorld(p.points), 0);
+      const totM2 = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonAreaM2(p), 0);
+      for (const r of pinnedRulers) {
+        const lyrName = getLayerById(r.layerId).name;
+        const totLen = (chainTotalLength(r.points) * scaleFactor * cfg.lenScale).toFixed(2);
+        const angNote = r.points.length === 2 ? rulerAngleSlopeText(r.points[0], r.points[1]) : `${r.points.length - 1} segs`;
+        rows.push([lyrName, `Ruler ${r.id}`, 'Ruler', '', '', totLen, r.points.length, '', '', angNote].map(esc).join(','));
+      }
+      const hasAnyVol = polygons.some(p => polygonVolumeM3(p) > 0);
+      const totVol = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonVolumeM3(p), 0);
+      rows.push([
+        '',
+        hasDeduct ? 'NET TOTAL' : 'TOTAL',
+        '',
+        (totA * scaleFactor * scaleFactor * cfg.areaScale).toFixed(unitKey === 'mm' ? 1 : 3),
+        totM2.toFixed(4),
+        (totP * scaleFactor * cfg.lenScale).toFixed(2),
+        '',
+        '',
+        hasAnyVol ? totVol.toFixed(4) : '',
+        '',
+      ].map(esc).join(','));
+      return rows.join('\r\n');
+    }
+
+    function renderExportModal() {
+      const cfg = UNIT_CONFIG[unitKey];
+      exportMeta.textContent = `File: ${loadedFileName || 'Untitled'} · Units: ${cfg.lenLabel} / ${cfg.areaLabel} · ${polygons.length} area(s)`;
+      exportList.innerHTML = '';
+
+      const updateExportTotal = () => {
+        const hasDeduct = polygons.some(p => p.deduct);
+        const totA = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonAreaWorld(p.points), 0);
+        const totM2Val = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonAreaM2(p), 0);
+        const hasAnyVol = polygons.some(p => polygonVolumeM3(p) > 0);
+        const totVol = polygons.reduce((acc, p) => acc + polygonSign(p) * polygonVolumeM3(p), 0);
+        const tM2Str = unitKey === 'mm' ? ` (${totM2Val.toFixed(3)} m²)` : '';
+        const tVolStr = hasAnyVol ? ` · ${totVol.toFixed(3)} m³` : '';
+        exportTotal.innerHTML = `<span>${hasDeduct ? 'Net Area' : 'Total Area'}${hasAnyVol ? ' / Vol' : ''}</span><span>${formatArea(totA)}${tM2Str}${tVolStr}</span>`;
+      };
+
+      for (const poly of polygons) {
+        const a = polygonAreaWorld(poly.points);
+        const per = polygonPerimeterWorld(poly.points);
+        const crossed = isSelfIntersecting(poly.points);
+
+        const row = document.createElement('div');
+        row.className = 'export-row';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = poly.name;
+        nameInput.setAttribute('aria-label', 'Area name');
+        nameInput.addEventListener('input', (e) => {
+          poly.name = e.target.value.trim() || `Area ${poly.id}`;
+          persistState();
+          updateUI();
+          requestDraw();
+        });
+        row.appendChild(nameInput);
+
+        const areaSpan = document.createElement('span');
+        areaSpan.style.fontWeight = '600';
+        const syncRowAreaStyle = () => {
+          const isD = !!poly.deduct;
+          areaSpan.style.color = isD ? '#fca5a5' : '';
+          areaSpan.textContent = `${isD ? '− ' : ''}${formatArea(a)}`;
+        };
+        syncRowAreaStyle();
+        row.appendChild(areaSpan);
+
+        const sub = document.createElement('div');
+        sub.className = 'export-row-sub';
+        const m2Note = unitKey === 'mm' ? ` · ${(a * scaleFactor * scaleFactor * 1e-6).toFixed(3)} m²` : '';
+        const volSpan = document.createElement('span');
+        const refreshVol = () => {
+          const v = polygonVolumeM3(poly);
+          const sPrefix = poly.deduct ? '−' : '';
+          volSpan.textContent = v > 0 ? ` · Vol: ${sPrefix}${v.toFixed(3)} m³` : '';
+          updateExportTotal();
+        };
+        sub.textContent = `[${getLayerById(poly.layerId).name}] ${crossed ? '⚠ Crossed · ' : ''}Perimeter: ${formatLen(per)} · ${poly.points.length} corners${m2Note}`;
+        sub.appendChild(volSpan);
+        row.appendChild(sub);
+
+        const thickWrap = document.createElement('div');
+        thickWrap.style.cssText = 'grid-column:1 / -1;display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap;';
+        const modeBtn = document.createElement('button');
+        modeBtn.type = 'button';
+        modeBtn.className = 'area-chip-sign' + (poly.deduct ? ' is-deduct' : '');
+        modeBtn.style.cssText = 'font-size:10.5px;padding:3px 7px;';
+        const syncModeBtn = () => {
+          modeBtn.className = 'area-chip-sign' + (poly.deduct ? ' is-deduct' : '');
+          modeBtn.textContent = poly.deduct ? '− Deduct' : '+ Add';
+        };
+        syncModeBtn();
+        modeBtn.addEventListener('click', () => {
+          saveHistory();
+          poly.deduct = !poly.deduct;
+          persistState();
+          syncModeBtn();
+          syncRowAreaStyle();
+          refreshVol();
+          updateUI();
+          requestDraw();
+        });
+        thickWrap.appendChild(modeBtn);
+
+        const thickLbl = document.createElement('label');
+        thickLbl.textContent = 'Thickness (mm):';
+        thickLbl.style.cssText = 'font-size:10.5px;color:#94a3b8;';
+        const thickIn = document.createElement('input');
+        thickIn.type = 'number';
+        thickIn.inputMode = 'decimal';
+        thickIn.min = '0';
+        thickIn.step = 'any';
+        thickIn.placeholder = 'e.g. 150';
+        thickIn.value = poly.thicknessMm ? String(poly.thicknessMm) : '';
+        thickIn.style.cssText = 'width:78px;font-size:11px;padding:3px 6px;background:#0f172a;border:1px solid #334155;color:#f8fafc;border-radius:6px;';
+        thickIn.addEventListener('input', (e) => {
+          poly.thicknessMm = e.target.value;
+          persistState();
+          refreshVol();
+        });
+        thickWrap.appendChild(thickLbl);
+        thickWrap.appendChild(thickIn);
+        row.appendChild(thickWrap);
+        refreshVol();
+
+        exportList.appendChild(row);
+      }
+
+      updateExportTotal();
+    }
+
+
+    // --- Measurement Layers Modal ---
+    function renderLayersModal() {
+      ensureValidLayerState();
+      layersList.innerHTML = '';
+      for (const lyr of layers) {
+        const lPolys = polygons.filter(p => p.layerId === lyr.id);
+        const netA = lPolys.reduce((acc, p) => acc + (p.deduct ? -1 : 1) * polygonAreaWorld(p.points), 0);
+        const isActive = lyr.id === activeLayerId;
+
+        const row = document.createElement('div');
+        row.className = 'layer-row' + (isActive ? ' active' : '') + (lyr.visible === false ? ' hidden-layer' : '');
+        row.addEventListener('click', () => {
+          activeLayerId = lyr.id;
+          if (lyr.visible === false) lyr.visible = true;
+          persistState();
+          renderLayersModal();
+          updateUI();
+          requestDraw();
+        });
+
+        const info = document.createElement('div');
+        info.className = 'layer-info';
+        const nm = document.createElement('div');
+        nm.className = 'layer-name';
+        nm.textContent = lyr.name + (isActive ? ' (Active)' : '');
+        if (isActive) {
+          const dot = document.createElement('span');
+          dot.className = 'layer-active-dot';
+          nm.prepend(dot);
+        }
+        const sub = document.createElement('div');
+        sub.className = 'layer-sub';
+        const lRulers = pinnedRulers.filter(r => r.layerId === lyr.id);
+        const dimNote = lRulers.length > 0 ? ` · ${lRulers.length} dim(s)` : '';
+        sub.textContent = `${lPolys.length} shape(s)${dimNote} · ${formatArea(netA)}${lyr.visible === false ? ' · Hidden' : ''}`;
+        info.appendChild(nm);
+        info.appendChild(sub);
+        row.appendChild(info);
+
+        const eyeBtn = document.createElement('button');
+        eyeBtn.type = 'button';
+        eyeBtn.className = 'layer-eye-btn' + (lyr.visible === false ? ' is-off' : '');
+        eyeBtn.textContent = lyr.visible === false ? 'Hidden' : '👁';
+        eyeBtn.title = lyr.visible === false ? `Show ${lyr.name}` : `Hide ${lyr.name}`;
+        eyeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          lyr.visible = lyr.visible === false;
+          if (lyr.visible === false && selectedPolyId != null) {
+            const sel = polygons.find(p => p.id === selectedPolyId);
+            if (sel && sel.layerId === lyr.id) selectedPolyId = null;
+          }
+          persistState();
+          renderLayersModal();
+          updateUI();
+          requestDraw();
+        });
+        row.appendChild(eyeBtn);
+
+        if (layers.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'layer-del-btn';
+          delBtn.textContent = '×';
+          delBtn.title = `Delete ${lyr.name} (Undo restores)`;
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            saveHistory();
+            polygons = polygons.filter(p => p.layerId !== lyr.id);
+            pinnedRulers = pinnedRulers.filter(r => r.layerId !== lyr.id);
+            layers = layers.filter(l => l.id !== lyr.id);
+            if (activeLayerId === lyr.id) activeLayerId = layers[0].id;
+            if (selectedPolyId != null && !polygons.some(p => p.id === selectedPolyId)) selectedPolyId = null;
+            persistState();
+            renderLayersModal();
+            updateUI();
+            requestDraw();
+            showToast(`Deleted layer "${lyr.name}"`, 'info', 2000);
+          });
+          row.appendChild(delBtn);
+        }
+
+        layersList.appendChild(row);
+      }
+    }
+
+    function addNewLayer(rawName) {
+      const name = String(rawName || '').trim();
+      if (!name) return;
+      const existing = layers.find(l => l.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        activeLayerId = existing.id;
+        existing.visible = true;
+        persistState();
+        renderLayersModal();
+        updateUI();
+        requestDraw();
+        showToast(`Switched to "${existing.name}"`, 'info', 1600);
+        return;
+      }
+      const id = nextLayerId++;
+      layers.push({ id, name, visible: true });
+      activeLayerId = id;
+      newLayerInput.value = '';
+      persistState();
+      renderLayersModal();
+      updateUI();
+      requestDraw();
+      showToast(`Created layer "${name}"`, 'ok', 1800);
+    }
+
+    if (layersBtn) layersBtn.addEventListener('click', () => { renderLayersModal(); layersModal.classList.add('open'); });
+    if (closeLayersBtn) closeLayersBtn.addEventListener('click', () => layersModal.classList.remove('open'));
+    if (layersModal) layersModal.addEventListener('click', (e) => { if (e.target === layersModal) layersModal.classList.remove('open'); });
+    if (addLayerBtn) addLayerBtn.addEventListener('click', () => addNewLayer(newLayerInput.value));
+    if (newLayerInput) newLayerInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addNewLayer(newLayerInput.value); } });
+    if (layerPresets) layerPresets.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-layer-preset]');
+      if (chip) addNewLayer(chip.getAttribute('data-layer-preset'));
+    });
+    if (showAllLayersBtn) showAllLayersBtn.addEventListener('click', () => {
+      for (const l of layers) l.visible = true;
+      persistState(); renderLayersModal(); updateUI(); requestDraw();
+    });
+    if (isolateLayerBtn) isolateLayerBtn.addEventListener('click', () => {
+      for (const l of layers) l.visible = (l.id === activeLayerId);
+      if (selectedPolyId != null) {
+        const sel = polygons.find(p => p.id === selectedPolyId);
+        if (sel && sel.layerId !== activeLayerId) selectedPolyId = null;
+      }
+      persistState(); renderLayersModal(); updateUI(); requestDraw();
+    });
+
+    function openExportModal() {
+      if (polygons.length === 0) return;
+      renderExportModal();
+      exportModal.classList.add('open');
+    }
+
+    function closeExportModal() {
+      exportModal.classList.remove('open');
+    }
+
+    async function copyExportSummary() {
+      const text = buildExportSummaryText();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          throw new Error('fallback');
+        }
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      showToast('Copied summary to clipboard!', 'ok', 2600);
+    }
+
+    function downloadExportCSV() {
+      const csv = buildExportCSV();
+      const baseName = (loadedFileName || 'opendraft').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${baseName}_areas.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Downloaded ${baseName}_areas.csv`, 'ok', 2800);
+    }
+
+    async function shareExportSummary() {
+      const text = buildExportSummaryText();
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'OpenDraft Area Summary', text });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await copyExportSummary();
+    }
+
+    // --- Controls ---
+    function setTool(nextTool) {
+      tool = nextTool;
+      activePoints = [];
+      startPoint = null;
+      updateUI();
+      requestDraw();
+    }
+
+    function toggleSnap() {
+      snapEnabled = !snapEnabled;
+      updateUI();
+      requestDraw();
+    }
+
+    function undoAction() {
+      if (tool === 'area' && activePoints.length > 0) activePoints.pop();
+      else if (tool === 'rect' && rectStart) rectStart = null;
+      else if (tool === 'ruler' && rulerPoints.length > 0) rulerPoints.pop();
+      else if (tool === 'line' && startPoint) startPoint = null;
+      else if (history.length > 0) {
+        redoHistory.push({
+          lines: lines.slice(),
+          cadTexts: cadTexts.slice(),
+          polygons: polygons.map(p => ({ ...p, points: p.points.map(pt => ({ ...pt })) })),
+          nextPolyId,
+          selectedPolyId,
+          loadedFileName,
+        });
+        const prev = history.pop();
+        lines = prev.lines;
+        cadTexts = prev.cadTexts;
+        polygons = prev.polygons;
+        nextPolyId = prev.nextPolyId;
+        selectedPolyId = prev.selectedPolyId;
+        loadedFileName = prev.loadedFileName;
+        rebuildColorBuckets();
+        persistState();
+      }
+      updateUI();
+      requestDraw();
+    }
+
+    function redoAction() {
+      if (redoHistory.length === 0) return;
+      history.push({
+        lines: lines.slice(),
+        cadTexts: cadTexts.slice(),
+        polygons: polygons.map(p => ({ ...p, points: p.points.map(pt => ({ ...pt })) })),
+        nextPolyId,
+        selectedPolyId,
+        loadedFileName,
+      });
+      const next = redoHistory.pop();
+      lines = next.lines;
+      cadTexts = next.cadTexts;
+      polygons = next.polygons;
+      nextPolyId = next.nextPolyId;
+      selectedPolyId = next.selectedPolyId;
+      loadedFileName = next.loadedFileName;
+      rebuildColorBuckets();
+      persistState();
+      updateUI();
+      requestDraw();
+    }
+
+    function openClearMenu() {
+      if (lines.length === 0 && polygons.length === 0 && activePoints.length === 0 && !startPoint) return;
+      const userLineCount = lines.filter(l => l.userDrawn).length;
+      const hasAreas = polygons.length > 0 || activePoints.length > 0;
+      clearUserLinesBtn.disabled = userLineCount === 0 && !startPoint;
+      clearAreasBtn.disabled = !hasAreas;
+      clearOverlayBtn.disabled = userLineCount === 0 && !startPoint && !hasAreas;
+      clearModal.classList.add('open');
+    }
+
+    function closeClearMenu() {
+      clearModal.classList.remove('open');
+    }
+
+    function clearUserLinesOnly() {
+      saveHistory();
+      lines = lines.filter(l => !l.userDrawn);
+      startPoint = null;
+      rebuildColorBuckets();
+      closeClearMenu();
+      updateUI();
+      requestDraw();
+      showToast('Removed drawn lines · CAD plan kept', 'ok', 2400);
+    }
+
+    function clearAreasOnly() {
+      saveHistory();
+      polygons = [];
+      activePoints = [];
+      selectedPolyId = null;
+      persistState();
+      closeClearMenu();
+      updateUI();
+      requestDraw();
+      showToast('Removed measured areas · CAD plan kept', 'ok', 2400);
+    }
+
+    function clearMeasurementsKeepCad() {
+      saveHistory();
+      lines = lines.filter(l => !l.userDrawn);
+      polygons = [];
+      activePoints = [];
+      startPoint = null;
+      selectedPolyId = null;
+      rebuildColorBuckets();
+      closeClearMenu();
+      updateUI();
+      requestDraw();
+      showToast('Cleared drawn lines & areas · CAD plan kept', 'ok', 2600);
+    }
+
+    function startOverAll() {
+      saveHistory();
+      lines = [];
+      cadTexts = [];
+      polygons = [];
+      activePoints = [];
+      startPoint = null;
+      selectedPolyId = null;
+      loadedFileName = '';
+      scaleFactor = 1;
+      persistState();
+      guidedLine = null;
+      orthoGuide = null;
+      rebuildColorBuckets();
+      fitDrawingToScreen();
+      closeClearMenu();
+      updateUI();
+      requestDraw();
+      showToast('Started over · Open a DWG/DXF or Sample Plan', 'info', 2800);
+    }
+
+    // --- Effortless Touch & Mouse Gestures (1-finger drag ALWAYS pans!) ---
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const [p1, p2] = Array.from(activePointers.values());
+        const rect = canvas.getBoundingClientRect();
+        pinchStart = {
+          dist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+          midX: (p1.x + p2.x) / 2 - rect.left,
+          midY: (p1.y + p2.y) / 2 - rect.top,
+          ox: cam.ox, oy: cam.oy, zoom: cam.zoom,
+        };
+        gesture = null;
+        return;
+      }
+
+      if (e.button === 2) {
+        activePoints = []; startPoint = null; updateUI(); requestDraw(); return;
+      }
+
+      // Check if user grabbed an existing corner dot or '+' edge midpoint to drag/adjust!
+      if (e.button === 0 && tool !== 'pan' && tool !== 'rect' && tool !== 'ruler') {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const hit = findVertexHit(sx, sy);
+        // Let tap on the FIRST active dot (when 3+ points set) still close the polygon!
+        const isClosingFirst = hit && hit.kind === 'active' && hit.idx === 0 && activePoints.length >= 3;
+        if (hit && !isClosingFirst) {
+          if (hit.kind === 'midpoint') {
+            saveHistory();
+            const poly = polygons.find(p => p.id === hit.polyId);
+            if (poly) {
+              poly.points.splice(hit.idx, 0, { x: hit.x, y: hit.y });
+              selectedPolyId = poly.id;
+              dragVertex = { kind: 'poly', polyId: poly.id, idx: hit.idx, pointerId: e.pointerId, savedUndo: true };
+              gesture = null;
+              updateUI();
+              requestDraw();
+              return;
+            }
+          } else {
+            if (hit.kind === 'poly') selectedPolyId = hit.polyId;
+            dragVertex = { kind: hit.kind, polyId: hit.polyId, idx: hit.idx, pointerId: e.pointerId, savedUndo: false };
+            gesture = null;
+            updateUI();
+            requestDraw();
+            return;
+          }
+        }
+      }
+
+      gesture = {
+        pointerId: e.pointerId,
+        button: e.button,
+        startX: e.clientX,
+        startY: e.clientY,
+        startOx: cam.ox,
+        startOy: cam.oy,
+        moved: false,
+        time: performance.now(),
+      };
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Smooth simultaneous 2-finger pinch + pan
+      if (activePointers.size === 2 && pinchStart) {
+        const [p1, p2] = Array.from(activePointers.values());
+        const rect = canvas.getBoundingClientRect();
+        const curDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const curMidX = (p1.x + p2.x) / 2 - rect.left;
+        const curMidY = (p1.y + p2.y) / 2 - rect.top;
+        const nextZoom = clampZoom(pinchStart.zoom * (curDist / pinchStart.dist));
+        const worldMidX = (pinchStart.midX - pinchStart.ox) / pinchStart.zoom;
+        const worldMidY = (pinchStart.oy - pinchStart.midY) / pinchStart.zoom;
+        cam.zoom = nextZoom;
+        cam.ox = curMidX - worldMidX * nextZoom;
+        cam.oy = curMidY + worldMidY * nextZoom;
+        requestDraw();
+        return;
+      }
+
+      // Live drag of any corner point (or newly inserted '+' curve point) with real-time snap & area update!
+      if (dragVertex && dragVertex.pointerId === e.pointerId) {
+        const rect = canvas.getBoundingClientRect();
+        const wp = getSnappedWorld(e.clientX - rect.left, e.clientY - rect.top, getActiveAnchor(dragVertex));
+        cursorWorld = wp;
+        loupeState = { sx: e.clientX - rect.left, sy: e.clientY - rect.top };
+        if (dragVertex.kind === 'active' && activePoints[dragVertex.idx]) {
+          activePoints[dragVertex.idx] = { x: wp.x, y: wp.y };
+        } else if (dragVertex.kind === 'poly') {
+          const poly = polygons.find(p => p.id === dragVertex.polyId);
+          if (poly && poly.points[dragVertex.idx]) {
+            if (!dragVertex.savedUndo) {
+              saveHistory();
+              dragVertex.savedUndo = true;
+            }
+            poly.points[dragVertex.idx] = { x: wp.x, y: wp.y };
+          }
+        }
+        updateUI();
+        requestDraw();
+        return;
+      }
+
+      if (gesture && gesture.pointerId === e.pointerId) {
+        const dx = e.clientX - gesture.startX;
+        const dy = e.clientY - gesture.startY;
+        const threshold = e.pointerType === 'mouse' ? 5 : 9;
+        if (Math.hypot(dx, dy) > threshold) gesture.moved = true;
+        if (gesture.moved) {
+          cam.ox = gesture.startOx + dx;
+          cam.oy = gesture.startOy + dy;
+          requestDraw();
+          return;
+        }
+      }
+
+      // Live hover preview (desktop mouse)
+      if (e.pointerType === 'mouse') {
+        const rect = canvas.getBoundingClientRect();
+        cursorWorld = getSnappedWorld(e.clientX - rect.left, e.clientY - rect.top, getActiveAnchor(null));
+        updateUI();
+        requestDraw();
+      }
+    });
+
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchStart = null;
+
+      if (dragVertex && dragVertex.pointerId === e.pointerId) {
+        dragVertex = null;
+        loupeState = null;
+        guidedLine = null;
+        orthoGuide = null;
+        persistState();
+        updateUI();
+        requestDraw();
+        return;
+      }
+
+      if (gesture && gesture.pointerId === e.pointerId) {
+        const wasTap = !gesture.moved && gesture.button === 0;
+        const now = performance.now();
+        gesture = null;
+
+        if (wasTap) {
+          // Double-tap in Pan mode zooms in smoothly toward tapped spot
+          const isDouble = (now - lastTap.time < 280) && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 28;
+          lastTap = { time: now, x: e.clientX, y: e.clientY };
+
+          if (tool === 'pan' && isDouble) {
+            const rect = canvas.getBoundingClientRect();
+            zoomAt(2.2, e.clientX - rect.left, e.clientY - rect.top);
+          } else if (tool === 'area' || tool === 'rect' || tool === 'ruler' || tool === 'line' || tool === 'calibrate') {
+            placePointAt(e.clientX, e.clientY);
+          }
+        }
+      }
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Event bindings
+    openFileBtn.addEventListener('click', () => cadFileInput.click());
+    cadFileInput.addEventListener('change', (e) => handleCadFile(e.target.files && e.target.files[0]));
+    exportBtn.addEventListener('click', openExportModal);
+    copyExportBtn.addEventListener('click', copyExportSummary);
+    csvExportBtn.addEventListener('click', downloadExportCSV);
+    shareExportBtn.addEventListener('click', shareExportSummary);
+    closeExportBtn.addEventListener('click', closeExportModal);
+    exportModal.addEventListener('click', (e) => { if (e.target === exportModal) closeExportModal(); });
+    sampleBtn.addEventListener('click', loadSamplePlan);
+    unitSelect.addEventListener('change', (e) => { unitKey = e.target.value; persistState(); updateUI(); requestDraw(); });
+    scaleBtn.addEventListener('click', startScaleCalibration);
+    applyScaleBtn.addEventListener('click', applyScaleCalibration);
+    resetScaleBtn.addEventListener('click', resetScaleCalibration);
+    cancelScaleBtn.addEventListener('click', closeScaleModal);
+    scaleModal.addEventListener('click', (e) => { if (e.target === scaleModal) closeScaleModal(); });
+    curveBtn.addEventListener('click', () => {
+      curveTraceMode = !curveTraceMode;
+      updateUI();
+      showToast(curveTraceMode ? 'Curve Trace ON: tap start & end of a curved wall' : 'Curve Trace OFF', 'info', 2200);
+    });
+    labelsBtn.addEventListener('click', () => { showLabels = !showLabels; updateUI(); requestDraw(); });
+
+    areaToolBtn.addEventListener('click', () => setTool('area'));
+    lineToolBtn.addEventListener('click', () => setTool('line'));
+    panToolBtn.addEventListener('click', () => setTool('pan'));
+    snapBtn.addEventListener('click', toggleSnap);
+    if (rectToolBtn) rectToolBtn.addEventListener('click', () => setTool('rect'));
+    if (rulerToolBtn) rulerToolBtn.addEventListener('click', () => setTool('ruler'));
+    if (pinRulerBtn) pinRulerBtn.addEventListener('click', () => {
+      if (rulerPoints.length < 2) return;
+      const actLyr = getLayerById(activeLayerId);
+      if (actLyr) actLyr.visible = true;
+      pinnedRulers.push({
+        id: nextRulerId++,
+        layerId: activeLayerId,
+        points: rulerPoints.map(pt => ({ ...pt })),
+      });
+      const total = chainTotalLength(rulerPoints);
+      rulerPoints = [];
+      persistState();
+      updateUI();
+      requestDraw();
+      showToast(`Pinned ${formatLen(total)} to "${actLyr.name}"`, 'ok', 2200);
+    });
+    if (clearRulerBtn) clearRulerBtn.addEventListener('click', () => {
+      rulerPoints = [];
+      updateUI();
+      requestDraw();
+    });
+    undoBtn.addEventListener('click', undoAction);
+    if (redoBtn) redoBtn.addEventListener('click', redoAction);
+    clearBtn.addEventListener('click', openClearMenu);
+    clearUserLinesBtn.addEventListener('click', clearUserLinesOnly);
+    clearAreasBtn.addEventListener('click', clearAreasOnly);
+    clearOverlayBtn.addEventListener('click', clearMeasurementsKeepCad);
+    startOverBtn.addEventListener('click', startOverAll);
+    cancelClearBtn.addEventListener('click', closeClearMenu);
+    clearModal.addEventListener('click', (e) => { if (e.target === clearModal) closeClearMenu(); });
+    closeShapeBtn.addEventListener('click', closeActivePolygon);
+
+    zoomInBtn.addEventListener('click', () => zoomAt(1.4, viewWidth / 2, viewHeight / 2));
+    zoomOutBtn.addEventListener('click', () => zoomAt(1 / 1.4, viewWidth / 2, viewHeight / 2));
+    fitBtn.addEventListener('click', fitDrawingToScreen);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { if (exportModal.classList.contains('open')) closeExportModal(); else if (clearModal.classList.contains('open')) closeClearMenu(); else { activePoints = []; startPoint = null; updateUI(); requestDraw(); } }
+      else if (e.key === 'Enter' && tool === 'area' && activePoints.length >= 3) closeActivePolygon();
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoAction(); }
+      else if (e.key.toLowerCase() === 'g') toggleSnap();
+      else if (e.key.toLowerCase() === 'f') fitDrawingToScreen();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // --- Init ---
+    resizeCanvas();
+    restoreState();
+    updateUI();
+  </script>
+  <script>
+    (function setupMeasureProPWA() {
+      const btn = document.getElementById('offlineCacheBtn');
+      const DWG_CACHE = 'measurepro-dwg-v1';
+
+      async function hasCachedDwg() {
+        try {
+          if (!('caches' in window)) return false;
+          const cache = await caches.open(DWG_CACHE);
+          const keys = await cache.keys();
+          return keys.some(req => req.url.includes('libredwg-web') && req.url.includes('.wasm'));
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function syncBtnState() {
+        if (!btn) return;
+        const ready = await hasCachedDwg();
+        if (ready) {
+          btn.textContent = 'DWG Offline ✓';
+          btn.style.borderColor = 'rgba(52, 211, 153, 0.65)';
+          btn.style.color = '#34d399';
+          btn.title = 'DWG reader is cached on this device for offline use';
+        }
+      }
+
+      if (btn) {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'Caching…';
+          try {
+            if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) {
+              if (typeof showToast === 'function') {
+                showToast('Install from HTTPS (e.g. GitHub Pages) to cache the DWG reader permanently offline.', 'info', 4200);
+              }
+              btn.textContent = 'Cache DWG';
+              btn.disabled = false;
+              return;
+            }
+            if (typeof ensureLibreDwg === 'function') {
+              await ensureLibreDwg();
+            }
+            await syncBtnState();
+            if (typeof showToast === 'function') {
+              showToast('DWG reader cached! You can now open .dwg and .dxf files offline.', 'success', 3800);
+            }
+          } catch (err) {
+            if (typeof showToast === 'function') {
+              showToast(err && err.message ? err.message : 'Could not cache DWG reader.', 'error', 5000);
+            }
+            btn.textContent = 'Cache DWG';
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      }
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').then(() => {
+            syncBtnState();
+          }).catch(() => {});
+        });
+      }
+      syncBtnState();
+    })();
+  </script>
+</body>
+</html>
